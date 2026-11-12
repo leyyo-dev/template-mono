@@ -64,7 +64,15 @@ describe('[1.1] Mustache', () => {
       callLanguage.set('tr');
       expect(await engine.render('line', data)).toBe('Durum|13 Kas 2026|1.234,5');
     });
-    expect(MUSTACHE_HELPER_NAMES).toEqual(['t', 'date', 'number', 'config', 'context', 'app']);
+    expect(MUSTACHE_HELPER_NAMES).toEqual([
+      't',
+      'date',
+      'number',
+      'money',
+      'config',
+      'context',
+      'app',
+    ]);
   });
 
   it('[1.1.3] escape none for texts that are not HTML; a text template too', async () => {
@@ -90,5 +98,21 @@ describe('[1.1] Mustache', () => {
 describe('[1.2] package', () => {
   it('[1.2.1] registers itself once per process', () => {
     expect(packageGuard.has('@leyyo/template-mustache')).toBe(true);
+  });
+});
+
+describe('[1.3] money', () => {
+  it('[1.3.1] the currency comes with the amount; the language only writes it', async () => {
+    const engine = TemplateMustache.create().attach();
+    const source = '{{#money}}{{total}} {{currency}}{{/money}}';
+    expect(await engine.renderText(source, { total: 1234.5, currency: 'USD' })).toBe('$1,234.50');
+    await asl.run('app', async () => {
+      callLanguage.set('tr');
+      expect(await engine.renderText(source, { total: 1234.5, currency: 'USD' })).toBe('$1.234,50');
+      expect(await engine.renderText(source, { total: 1234.5, currency: 'TRY' })).toBe('₺1.234,50');
+    });
+    await expect(
+      engine.renderText('{{#money}}{{total}}{{/money}}', { total: 5 }),
+    ).rejects.toMatchObject({ code: 'leyyo.template.invalid-currency' });
   });
 });

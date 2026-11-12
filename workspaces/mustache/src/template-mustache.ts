@@ -21,6 +21,7 @@ export const MUSTACHE_HELPER_NAMES: readonly string[] = [
   't',
   'date',
   'number',
+  'money',
   'config',
   'context',
   'app',
@@ -46,9 +47,12 @@ const ESCAPES: Readonly<Record<string, string>> = {
  * - `{{#t}}acme.orders.Order:status{{/t}}`: a text in the caller's language (`root:key`);
  * - `{{#date}}{{order.createdAt}}{{/date}}`: a date in the caller's language;
  * - `{{#number}}{{order.total}}{{/number}}`: a number in it;
+ * - `{{#money}}{{order.total}} {{order.currency}}{{/money}}`: an amount in its currency (the
+ *   code comes with the data, never from the language);
+ * - `{{#context}}correlationId{{/context}}`, `{{#app}}version{{/app}}`: the call and the application;
  * - `{{#config}}acme.shop.ShopConfig:supportEmail{{/config}}`: a config value that is not secret.
  *
- * Their output is escaped like a value. `t`, `date`, `number`, `config`, `context` and `app` are taken by the helpers in the
+ * Their output is escaped like a value. `t`, `date`, `number`, `money`, `config`, `context` and `app` are taken by the helpers in the
  * view; data never names a root key so.
  */
 export class TemplateMustache extends TemplateProvider<typeof Mustache> {
@@ -93,6 +97,11 @@ export class TemplateMustache extends TemplateProvider<typeof Mustache> {
         t: section((ref) => helpers.text(ref)),
         date: section((value) => helpers.date(value)),
         number: section((value) => helpers.number(value)),
+        // The amount, then its currency: {{#money}}{{total}} {{currency}}{{/money}}.
+        money: section((text) => {
+          const at = text.lastIndexOf(' ');
+          return helpers.money(at < 0 ? text : text.slice(0, at), at < 0 ? '' : text.slice(at + 1));
+        }),
         config: section((ref) => helpers.config(ref)),
         context: section((ref) => helpers.context(ref)),
         app: section((field) => helpers.app(field)),

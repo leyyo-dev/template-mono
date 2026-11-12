@@ -34,6 +34,13 @@ export interface TemplateHelpers {
   /** A number in the caller's language; the value as given when it is not a number. */
   number(value: unknown, options?: Intl.NumberFormatOptions): string;
   /**
+   * An amount in the currency given with it (ISO 4217: `TRY`, `USD`), formatted in the caller's
+   * language: the language decides only how it is written, never the currency, which belongs to
+   * the data (the user, 2026-11-13). The value as given when it is not a number.
+   * @throws {DeveloperError} `leyyo.template.invalid-currency` without a currency code.
+   */
+  money(value: unknown, currency: string): string;
+  /**
    * A value of the config by `section:field` (`acme.shop.ShopConfig:supportEmail`, the FQN of the
    * section): a field marked `@Secret()` is never given (the user, 2026-11-13). An object or a
    * list is written as JSON, a missing value as an empty text.
@@ -163,6 +170,22 @@ class TemplateHelpersImpl implements TemplateHelpers {
       );
     }
     return this._write(systemInfo[name as (typeof APP_FIELDS)[number]]);
+  }
+
+  money(value: unknown, currency: string): string {
+    const code = currency.trim();
+    if (!/^[A-Z]{3}$/.test(code)) {
+      throw new DeveloperError(
+        'leyyo.template.invalid-currency',
+        `An amount is written with its currency code, such as TRY or USD, not '${currency}'`,
+        {
+          currency,
+          hint: 'The currency belongs to the data; the language of the call only decides how the amount is written.',
+          fix: 'Give the code with the amount: {{#money}}{{total}} {{currency}}{{/money}}.',
+        },
+      );
+    }
+    return this.number(value, { style: 'currency', currency: code });
   }
 
   number(value: unknown, options?: Intl.NumberFormatOptions): string {
