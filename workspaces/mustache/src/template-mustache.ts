@@ -45,7 +45,8 @@ const ESCAPES: Readonly<Record<string, string>> = {
  * `src/assets/templates/<name>.mustache`, partials (`{{> header}}`) found the same way.
  * `{{value}}` is escaped as HTML (unless `.template({ escape: 'none' })`), `{{{value}}}` written
  * as it is. The helpers of Leyyo are sections:
- * - `{{#t}}acme.orders.Order:status{{/t}}`: a text in the caller's language (`root:key`);
+ * - `{{#t}}acme.orders.Order:status{{/t}}`: a text in the caller's language (`root:key`); its
+ *   placeholders (`Hello {{name}}`) are filled from the data where the section stands;
  * - `{{#date}}{{order.createdAt}}{{/date}}`: a date in the caller's language;
  * - `{{#ago}}{{order.createdAt}}{{/ago}}`: how long ago, from the moment of rendering (not for
  *   texts read later, such as emails);
@@ -97,7 +98,10 @@ export class TemplateMustache extends TemplateProvider<typeof Mustache> {
           escape(apply(render(text).trim()));
       const view = {
         ...data,
-        t: section((ref) => helpers.text(ref)),
+        // A text may hold placeholders of its own ("Hello {{name}}"): they are filled from the data
+        // where the section stands, the values escaped like any other, the text's own words too.
+        t: () => (text: string, render: (template: string) => string) =>
+          render(escape(helpers.text(render(text).trim()))),
         date: section((value) => helpers.date(value)),
         ago: section((value) => helpers.ago(value)),
         number: section((value) => helpers.number(value)),

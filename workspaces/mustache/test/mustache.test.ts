@@ -133,3 +133,23 @@ describe('[1.4] ago', () => {
     expect(await engine.renderText(source, { at: 'soon' })).toBe('soon');
   });
 });
+
+describe('[1.5] texts with placeholders', () => {
+  it('[1.5.1] a text fills its placeholders from the data where it stands, escaped', async () => {
+    appWith({
+      'i18n/en.json': JSON.stringify({
+        'acme.orders.Order': { greeting: 'Hello {{name}}, <b>{{count}}</b> orders' },
+      }),
+    });
+    texts.load();
+    const engine = TemplateMustache.create().attach();
+    const source = '{{#user}}{{#t}}acme.orders.Order:greeting{{/t}}{{/user}}';
+    expect(await engine.renderText(source, { user: { name: '<Ada>', count: 3 } })).toBe(
+      'Hello &lt;Ada&gt;, &lt;b&gt;3&lt;&#x2F;b&gt; orders',
+    );
+    const plain = TemplateMustache.create('plain').template({ escape: 'none' }).attach();
+    expect(await plain.renderText(source, { user: { name: 'Ada', count: 3 } })).toBe(
+      'Hello Ada, <b>3</b> orders',
+    );
+  });
+});
