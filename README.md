@@ -1,0 +1,36 @@
+<!-- prettier-ignore-start -->
+<!-- banner:start -->
+```text
+   ░██                                     ░██           ░██
+   ░██                                     ░██           ░██
+░████████░███████ ░█████████████ ░████████ ░██ ░██████░████████░███████
+   ░██  ░██    ░██░██   ░██   ░██░██    ░██░██      ░██  ░██  ░██    ░██
+   ░██  ░█████████░██   ░██   ░██░██    ░██░██ ░███████  ░██  ░█████████
+   ░██  ░██       ░██   ░██   ░██░███   ░██░██░██   ░██  ░██  ░██
+    ░████░███████ ░██   ░██   ░██░██░█████ ░██ ░█████░██  ░████░███████
+                                 ░██
+                                 ░██
+
+░█████████████  ░███████ ░████████  ░███████
+░██   ░██   ░██░██    ░██░██    ░██░██    ░██
+░██   ░██   ░██░██    ░██░██    ░██░██    ░██
+░██   ░██   ░██░██    ░██░██    ░██░██    ░██
+░██   ░██   ░██ ░███████ ░██    ░██ ░███████
+```
+<!-- banner:end -->
+<!-- prettier-ignore-end -->
+
+# @leyyo/template-mono
+
+The template area of Leyyo and its engines as providers: pages, email bodies, messages and generated files from templates
+
+Workspaces (all share one version):
+
+- `workspaces/base`: `@leyyo/template`, the base package (`x-be-component`).
+
+## Commands
+
+- `npm run check`: types, lint, format, unused code (knip) and tests; it must pass before a commit.
+- `npm run fix`: formats and fixes what lint can.
+- `leyyo commit "<message>"`, `leyyo publish`: the global leyyo CLI (`npm i -g @leyyo/cli-runner`).
+- `leyyo generate <kind> <Name>` (`leyyo g`): new files of the leyyo kinds; `leyyo generate help`.
