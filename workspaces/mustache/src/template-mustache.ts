@@ -20,6 +20,7 @@ export class TemplateMustacheSetup extends TemplateSetup<TemplateMustache> {}
 export const MUSTACHE_HELPER_NAMES: readonly string[] = [
   't',
   'date',
+  'ago',
   'number',
   'money',
   'config',
@@ -46,13 +47,15 @@ const ESCAPES: Readonly<Record<string, string>> = {
  * as it is. The helpers of Leyyo are sections:
  * - `{{#t}}acme.orders.Order:status{{/t}}`: a text in the caller's language (`root:key`);
  * - `{{#date}}{{order.createdAt}}{{/date}}`: a date in the caller's language;
+ * - `{{#ago}}{{order.createdAt}}{{/ago}}`: how long ago, from the moment of rendering (not for
+ *   texts read later, such as emails);
  * - `{{#number}}{{order.total}}{{/number}}`: a number in it;
  * - `{{#money}}{{order.total}} {{order.currency}}{{/money}}`: an amount in its currency (the
  *   code comes with the data, never from the language);
  * - `{{#context}}correlationId{{/context}}`, `{{#app}}version{{/app}}`: the call and the application;
  * - `{{#config}}acme.shop.ShopConfig:supportEmail{{/config}}`: a config value that is not secret.
  *
- * Their output is escaped like a value. `t`, `date`, `number`, `money`, `config`, `context` and `app` are taken by the helpers in the
+ * Their output is escaped like a value. `t`, `date`, `ago`, `number`, `money`, `config`, `context` and `app` are taken by the helpers in the
  * view; data never names a root key so.
  */
 export class TemplateMustache extends TemplateProvider<typeof Mustache> {
@@ -96,6 +99,7 @@ export class TemplateMustache extends TemplateProvider<typeof Mustache> {
         ...data,
         t: section((ref) => helpers.text(ref)),
         date: section((value) => helpers.date(value)),
+        ago: section((value) => helpers.ago(value)),
         number: section((value) => helpers.number(value)),
         // The amount, then its currency: {{#money}}{{total}} {{currency}}{{/money}}.
         money: section((text) => {

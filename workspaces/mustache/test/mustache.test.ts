@@ -67,6 +67,7 @@ describe('[1.1] Mustache', () => {
     expect(MUSTACHE_HELPER_NAMES).toEqual([
       't',
       'date',
+      'ago',
       'number',
       'money',
       'config',
@@ -114,5 +115,21 @@ describe('[1.3] money', () => {
     await expect(
       engine.renderText('{{#money}}{{total}}{{/money}}', { total: 5 }),
     ).rejects.toMatchObject({ code: 'leyyo.template.invalid-currency' });
+  });
+});
+
+describe('[1.4] ago', () => {
+  it('[1.4.1] the span from the clock, worded in the language of the call', async () => {
+    const engine = TemplateMustache.create().attach();
+    const source = '{{#ago}}{{at}}{{/ago}}';
+    const before = (seconds: number): string => new Date(Date.now() - seconds * 1000).toISOString();
+    expect(await engine.renderText(source, { at: before(3 * 86400) })).toBe('3 days ago');
+    expect(await engine.renderText(source, { at: before(-2 * 3600) })).toBe('in 2 hours');
+    await asl.run('app', async () => {
+      callLanguage.set('tr');
+      expect(await engine.renderText(source, { at: before(3 * 86400) })).toBe('3 gün önce');
+      expect(await engine.renderText(source, { at: before(86400) })).toBe('dün');
+    });
+    expect(await engine.renderText(source, { at: 'soon' })).toBe('soon');
   });
 });

@@ -31,6 +31,13 @@ export interface TemplateHelpers {
    * by default. The value as given when it is not a date.
    */
   date(value: unknown, style?: 'short' | 'medium' | 'long' | 'full'): string;
+  /**
+   * How long ago (or how soon) a date is, from the moment of rendering, in the caller's language:
+   * `3 days ago`, `3 gün önce`, `yesterday`, `in 2 hours`. Only the wording follows the language;
+   * the span comes from the value and the clock. A text read later than it is rendered (an email)
+   * goes stale, so it takes `date` instead. The value as given when it is not a date.
+   */
+  ago(value: unknown): string;
   /** A number in the caller's language; the value as given when it is not a number. */
   number(value: unknown, options?: Intl.NumberFormatOptions): string;
   /**
@@ -63,6 +70,18 @@ export interface TemplateHelpers {
    */
   app(field: string): string;
 }
+
+/** The units of `ago`: the unit, its seconds, and the span (in seconds) below which it is used. */
+const AGO_YEAR = ['year', 365 * 86400, Infinity] as const;
+const AGO_UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number, number])[] = [
+  ['second', 1, 60],
+  ['minute', 60, 3600],
+  ['hour', 3600, 86400],
+  ['day', 86400, 7 * 86400],
+  ['week', 7 * 86400, 30 * 86400],
+  ['month', 30 * 86400, 365 * 86400],
+  AGO_YEAR,
+];
 
 /** The fields of `systemInfo` a template may read: what the application says of itself. */
 const APP_FIELDS = ['name', 'serviceName', 'version', 'description'] as const;
@@ -170,6 +189,20 @@ class TemplateHelpersImpl implements TemplateHelpers {
       );
     }
     return this._write(systemInfo[name as (typeof APP_FIELDS)[number]]);
+  }
+
+  ago(value: unknown): string {
+    const date =
+      value instanceof Date ? value : typeof value === 'string' ? new Date(value) : undefined;
+    if (date === undefined || Number.isNaN(date.getTime())) {
+      return String(value);
+    }
+    const seconds = (date.getTime() - Date.now()) / 1000;
+    const [unit, size] = AGO_UNITS.find(([, , below]) => Math.abs(seconds) < below) ?? AGO_YEAR;
+    return new Intl.RelativeTimeFormat(languageOf(), { numeric: 'auto' }).format(
+      Math.round(seconds / size),
+      unit,
+    );
   }
 
   money(value: unknown, currency: string): string {
