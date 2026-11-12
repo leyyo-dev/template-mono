@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/template",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The template area of Leyyo and its engines as providers: pages, email bodies, messages and generated files from templates",
   "keywords": [
     "leyyo",
