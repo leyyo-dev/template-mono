@@ -1,0 +1,198 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  asl,
+  callLanguage,
+  Config,
+  config,
+  DeveloperError,
+  Field,
+  packageAssets,
+  provider,
+  Secret,
+  systemInfo,
+  token,
+} from '@leyyo/core';
+import { texts } from '@leyyo/common-i18n';
+import { templateHelpers, TemplateRenderError } from '@leyyo/template';
+import { TemplateMemory } from '@leyyo/template/testing';
+
+afterEach(() => {
+  provider.$testClear('template');
+  provider.$testForgetPending();
+  packageAssets.$testReset();
+});
+
+/** An application folder with the files under `assets`. */
+function appWith(files: Readonly<Record<string, string>>): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'leyyo-template-'));
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  }
+  packageAssets.useAppDir(dir);
+  return dir;
+}
+
+describe('[2.1] rendering', () => {
+  it('[2.1.1] renders a template of the code or of the assets, escaping HTML by default', async () => {
+    appWith({ 'templates/order-detail.html': '<h1>{{order.title}}</h1>{{{order.note}}}' });
+    const engine = TemplateMemory.create().templates({ greeting: 'Hello {{name}}' }).attach();
+    expect(await engine.render('greeting', { name: '<Ada>' })).toBe('Hello &lt;Ada&gt;');
+    expect(
+      await engine.render('order-detail', { order: { title: 'A & B', note: '<b>x</b>' } }),
+    ).toBe('<h1>A &amp; B</h1><b>x</b>');
+    expect(engine.rendered.map((r) => r.template)).toEqual(['greeting', 'order-detail']);
+  });
+
+  it('[2.1.2] escape none writes the values as they are', async () => {
+    const engine = TemplateMemory.create('plain')
+      .template({ escape: 'none' })
+      .templates({ body: 'Hi {{name}}' })
+      .attach();
+    expect(await engine.render('body', { name: '<Ada>' })).toBe('Hi <Ada>');
+    expect(await engine.renderText('{{a}}+{{b}}', { a: 1, b: 2 })).toBe('1+2');
+  });
+
+  it('[2.1.3] a wrong name, a missing template or a wrong option is a developer error', async () => {
+    appWith({});
+    const engine = TemplateMemory.create().attach();
+    const codeOf = async (work: () => Promise<unknown>): Promise<string | undefined> =>
+      work().then(
+        () => undefined,
+        (e: unknown) => (e instanceof DeveloperError ? e.code : String(e)),
+      );
+    expect(await codeOf(() => engine.render('Order_Detail'))).toBe('leyyo.template.invalid-name');
+    expect(await codeOf(() => engine.render('missing'))).toBe('leyyo.template.not-found');
+    expect(() => TemplateMemory.create('bad').template({ extension: 'html' }).attach()).toThrow(
+      DeveloperError,
+    );
+  });
+
+  it('[2.1.4] a template that fails with its data is a TemplateRenderError', async () => {
+    const engine = TemplateMemory.create().templates({ x: '{{a}}' }).attach();
+    const data = {
+      get a(): string {
+        throw new Error('broken getter');
+      },
+    };
+    await expect(engine.render('x', data)).rejects.toThrow(TemplateRenderError);
+  });
+
+  it('[2.1.5] a compiled template is kept; clear reads the file again', async () => {
+    const dir = appWith({ 'templates/page.html': 'one' });
+    const engine = TemplateMemory.create().attach();
+    expect(await engine.render('page')).toBe('one');
+    fs.writeFileSync(path.join(dir, 'templates/page.html'), 'two');
+    expect(await engine.render('page')).toBe('one');
+    engine.clear();
+    expect(await engine.render('page')).toBe('two');
+  });
+});
+
+describe('[2.2] helpers', () => {
+  it('[2.2.1] texts come in the language of the call; a missing one shows its key', async () => {
+    appWith({
+      'i18n/en.json': JSON.stringify({ 'acme.orders.Order': { title: 'Order {{no}}' } }),
+      'i18n/tr.json': JSON.stringify({ 'acme.orders.Order': { title: 'Sipariş {{no}}' } }),
+    });
+    texts.load();
+    const engine = TemplateMemory.create()
+      .templates({ h: '{{t acme.orders.Order:title}}' })
+      .attach();
+    expect(templateHelpers.t('acme.orders.Order', 'title', { no: 7 })).toBe('Order 7');
+    expect(templateHelpers.t('acme.orders.Order', 'none')).toBe('none');
+    expect(templateHelpers.text('acme.orders.Order:title')).toBe('Order {{no}}');
+    await asl.run('app', async () => {
+      callLanguage.set('tr');
+      expect(await engine.render('h')).toBe('Sipariş {{no}}');
+    });
+  });
+
+  it('[2.2.2] dates and numbers in the language of the call; other values as given', () => {
+    expect(templateHelpers.number(1234.5)).toBe('1,234.5');
+    expect(templateHelpers.date('2026-11-13T10:00:00Z')).toBe('Nov 13, 2026');
+    expect(templateHelpers.date('not a date')).toBe('not a date');
+    expect(templateHelpers.number('x')).toBe('x');
+  });
+});
+
+@Config('acme.shop.ShopConfig', { prefix: 'SHOP' })
+class ShopConfig {
+  @Field('text') supportEmail = 'help@acme.test';
+  @Field('List<text>') languages: string[] = ['en', 'tr'];
+  @Field('text') @Secret() apiKey = 'k-123';
+}
+
+describe('[2.3] config', () => {
+  afterEach(() => {
+    config.$testReset();
+  });
+
+  it('[2.3.1] a value of the config that is not secret; a secret one never', async () => {
+    expect(ShopConfig.name).toBe('ShopConfig');
+    config.load({ sources: [{ name: 'test', keys: () => [], get: () => undefined }] });
+    expect(templateHelpers.config('acme.shop.ShopConfig:supportEmail')).toBe('help@acme.test');
+    expect(templateHelpers.config('acme.shop.ShopConfig:languages')).toBe('["en","tr"]');
+    const engine = TemplateMemory.create()
+      .templates({ footer: 'Write to {{config acme.shop.ShopConfig:supportEmail}}' })
+      .attach();
+    expect(await engine.render('footer')).toBe('Write to help@acme.test');
+    const codeOf = (ref: string): string | undefined => {
+      try {
+        templateHelpers.config(ref);
+      } catch (e) {
+        return e instanceof DeveloperError ? e.code : String(e);
+      }
+      return undefined;
+    };
+    expect(codeOf('acme.shop.ShopConfig:apiKey')).toBe('leyyo.template.secret-config');
+    expect(codeOf('acme.shop.ShopConfig:missing')).toBe('leyyo.template.invalid-config');
+    expect(codeOf('no-reference')).toBe('leyyo.template.invalid-config');
+  });
+});
+
+const TENANT = token<string>('acme.shop.TenantId');
+const EMAIL = token<string>('acme.shop.CallerEmail');
+
+describe('[2.4] context and app', () => {
+  it('[2.4.1] values of the call; personal data never; outside a call empty', async () => {
+    asl.$leyyo.markPii(EMAIL);
+    const engine = TemplateMemory.create()
+      .templates({
+        head: '{{context acme.shop.TenantId}}/{{context correlationId}}/{{context kind}}',
+      })
+      .attach();
+    await asl.run(
+      'http',
+      async () => {
+        expect(await engine.render('head')).toBe('t-7/c-1/http');
+        expect(() => templateHelpers.context('acme.shop.CallerEmail')).toThrow(
+          expect.objectContaining({ code: 'leyyo.template.pii-context' }),
+        );
+      },
+      {
+        correlationId: 'c-1',
+        values: [
+          [TENANT, 't-7'],
+          [EMAIL, 'a@b.test'],
+        ],
+      },
+    );
+    expect(templateHelpers.context('acme.shop.TenantId')).toBe('');
+    expect(() => templateHelpers.context('acme.shop.Nothing')).toThrow(
+      expect.objectContaining({ code: 'leyyo.template.invalid-context' }),
+    );
+  });
+
+  it('[2.4.2] what the application says of itself; nothing of the host', async () => {
+    const engine = TemplateMemory.create().templates({ foot: 'v{{app version}}' }).attach();
+    expect(await engine.render('foot')).toBe(`v${systemInfo.version ?? ''}`);
+    expect(templateHelpers.app('name')).toBe(systemInfo.name ?? '');
+    expect(() => templateHelpers.app('hostname')).toThrow(
+      expect.objectContaining({ code: 'leyyo.template.invalid-app' }),
+    );
+  });
+});

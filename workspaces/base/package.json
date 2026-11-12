@@ -1,9 +1,13 @@
 {
   "name": "@leyyo/template",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "The template area of Leyyo and its engines as providers: pages, email bodies, messages and generated files from templates",
   "keywords": [
     "leyyo",
+    "template",
+    "mustache",
+    "html",
+    "email",
     "typescript",
     "x-be-component",
     "x-mr-child"
@@ -27,6 +31,11 @@
       "@leyyo/template-mono": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "@leyyo/template-mono": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     }
   },
   "files": [
@@ -52,9 +61,11 @@
     "x:type": "tsc --noEmit"
   },
   "peerDependencies": {
+    "@leyyo/common-i18n": "^4.1.199",
     "@leyyo/core": "^4.1.199"
   },
   "devDependencies": {
+    "@leyyo/common-i18n": "^4.1.199",
     "@leyyo/core": "^4.1.199"
   }
 }

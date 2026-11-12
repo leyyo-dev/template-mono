@@ -1,0 +1,5 @@
+{
+  "leyyo.template.error": {
+    "TemplateRenderError": "Template {{template}} of {{engine}} could not be rendered"
+  }
+}

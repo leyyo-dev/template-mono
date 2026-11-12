@@ -1,0 +1,105 @@
+import { DeveloperError, type ProviderFactory } from '@leyyo/core';
+import {
+  TemplateProvider,
+  TemplateSetup,
+  type CompiledTemplate,
+  type TemplateSetupOptions,
+} from '@leyyo/template';
+import Mustache from 'mustache';
+
+/** The library of the engine: `mustache`, re-exported so applications never install it. */
+export { Mustache };
+
+/** Options a Mustache engine setup collects. */
+export type TemplateMustacheOptions = TemplateSetupOptions;
+
+/** The setup of `TemplateMustache`: `.template(...)`, `.attach()`. */
+export class TemplateMustacheSetup extends TemplateSetup<TemplateMustache> {}
+
+/** The names the helpers of Leyyo take in the view of a template, over the data's own. */
+export const MUSTACHE_HELPER_NAMES: readonly string[] = [
+  't',
+  'date',
+  'number',
+  'config',
+  'context',
+  'app',
+];
+
+const ESCAPES: Readonly<Record<string, string>> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+  '/': '&#x2F;',
+  '`': '&#x60;',
+  '=': '&#x3D;',
+};
+
+/**
+ * The Mustache engine of the template area, on `mustache`: logic-less templates, the format of
+ * the texts of leyyo/i18n-mono. `TemplateMustache.create().attach()`; templates are
+ * `src/assets/templates/<name>.mustache`, partials (`{{> header}}`) found the same way.
+ * `{{value}}` is escaped as HTML (unless `.template({ escape: 'none' })`), `{{{value}}}` written
+ * as it is. The helpers of Leyyo are sections:
+ * - `{{#t}}acme.orders.Order:status{{/t}}`: a text in the caller's language (`root:key`);
+ * - `{{#date}}{{order.createdAt}}{{/date}}`: a date in the caller's language;
+ * - `{{#number}}{{order.total}}{{/number}}`: a number in it;
+ * - `{{#config}}acme.shop.ShopConfig:supportEmail{{/config}}`: a config value that is not secret.
+ *
+ * Their output is escaped like a value. `t`, `date`, `number`, `config`, `context` and `app` are taken by the helpers in the
+ * view; data never names a root key so.
+ */
+export class TemplateMustache extends TemplateProvider<typeof Mustache> {
+  readonly native = Mustache;
+
+  /** The setup of a Mustache engine. */
+  static create(name?: string): TemplateMustacheSetup {
+    const factory: ProviderFactory<TemplateMustache, TemplateMustacheOptions> = (o, n) =>
+      new TemplateMustache(n, o);
+    return new TemplateMustacheSetup(name, factory);
+  }
+
+  protected constructor(name: string | undefined, options: Readonly<TemplateMustacheOptions>) {
+    super('mustache', name, options.template, '.mustache');
+  }
+
+  protected compile(source: string, name: string): CompiledTemplate {
+    try {
+      Mustache.parse(source);
+    } catch (e) {
+      throw DeveloperError.from(e, `Template ${name} is not valid Mustache`, {
+        $code: 'leyyo.template.invalid-template',
+        template: name,
+        engine: this.name,
+        hint: 'The template is read when it is first rendered; Mustache refuses unclosed sections and tags.',
+        fix: `Fix the template ${name}${this.extension}: close every {{#section}} with {{/section}}.`,
+      });
+    }
+    const escape =
+      this.escape === 'none'
+        ? (text: string): string => text
+        : (text: unknown): string => String(text).replace(/[&<>"'`=/]/g, (c) => ESCAPES[c] ?? c);
+    return (data, helpers) => {
+      // A helper section renders its body first, so it may hold values: {{#date}}{{at}}{{/date}}.
+      const section =
+        (apply: (text: string) => string) =>
+        () =>
+        (text: string, render: (template: string) => string): string =>
+          escape(apply(render(text).trim()));
+      const view = {
+        ...data,
+        t: section((ref) => helpers.text(ref)),
+        date: section((value) => helpers.date(value)),
+        number: section((value) => helpers.number(value)),
+        config: section((ref) => helpers.config(ref)),
+        context: section((ref) => helpers.context(ref)),
+        app: section((field) => helpers.app(field)),
+      };
+      return Mustache.render(source, view, (partial) => this.sourceOf(partial) ?? '', {
+        escape,
+      });
+    };
+  }
+}

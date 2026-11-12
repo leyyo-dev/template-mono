@@ -1,0 +1,208 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DeveloperError, packageAssets, provider, Provider, ProviderSetup } from '@leyyo/core';
+import { TemplateRenderError } from './errors.ts';
+import { templateHelpers, type TemplateHelpers } from './template-helpers.ts';
+
+/** How the values of the data are escaped in a rendered text. */
+export type TemplateEscape = 'html' | 'none';
+
+/** Leyyo options of every template engine (`.template(...)`). */
+export interface TemplateOptions {
+  /**
+   * How values are escaped: `html` (the default, whatever the engine's own default is), or `none`
+   * for texts that are not HTML (the plain body of an email, a generated file).
+   */
+  readonly escape?: TemplateEscape;
+  /** The extension of the template files, with its dot; the engine's own by default (`.mustache`). */
+  readonly extension?: string;
+  /** Whether a compiled template is kept for the next render; `true` by default. */
+  readonly isCached?: boolean;
+}
+
+/** Options a template setup collects, by setup method. */
+export interface TemplateSetupOptions {
+  readonly template?: TemplateOptions;
+}
+
+/** The setup of a template engine: `.template(...)`, the engine's own method, `.attach()`. */
+export class TemplateSetup<
+  P extends TemplateProvider,
+  O extends TemplateSetupOptions = TemplateSetupOptions,
+> extends ProviderSetup<P, O> {
+  /** The options every template engine takes. */
+  template(options: TemplateOptions): this {
+    return this.set('template', options);
+  }
+}
+
+/** The data a template gets: an object, its keys the names the template uses. */
+export type TemplateData = Readonly<Record<string, unknown>>;
+
+/** A template an engine compiled: renders data, with the helpers of Leyyo, to a text. */
+export type CompiledTemplate = (data: TemplateData, helpers: TemplateHelpers) => string;
+
+/** A name of a template: kebab-case segments, `/` between folders (`emails/welcome`). */
+const NAME = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/;
+
+/**
+ * Renders templates to texts (the leyyo motto: a thin core, the engines as providers): pages,
+ * the bodies of emails, messages and generated files. A template is a file of the `templates`
+ * folder of the assets (`src/assets/templates/order-detail.mustache`, read from `dist/assets`),
+ * found in layers: the application's over the packages', so an application replaces a template
+ * of a package by writing one of the same name. Every engine escapes HTML by default; a template
+ * gets only the data it is given and the helpers of Leyyo (`TemplateHelpers`: texts in the
+ * caller's language, dates and numbers), never globals of the engine. The area holds several
+ * engines, named after their technology by default.
+ */
+export abstract class TemplateProvider<N = unknown> extends Provider<N> {
+  readonly area = 'template';
+  /** How values are escaped. */
+  readonly escape: TemplateEscape;
+  /** The extension of the template files, with its dot. */
+  readonly extension: string;
+  readonly isCached: boolean;
+  private readonly _compiled = new Map<string, CompiledTemplate>();
+
+  /**
+   * Takes the technology, the name and the options every engine shares.
+   * @param tech The engine: `mustache`.
+   * @param name The name of the engine in the area; the technology by default.
+   * @param options The options of `.template(...)`.
+   * @param extension The engine's own extension of template files (`.mustache`).
+   * @throws {DeveloperError} `leyyo.template.invalid-options`.
+   */
+  protected constructor(
+    tech: string,
+    name: string | undefined,
+    options: TemplateOptions = {},
+    extension: string,
+  ) {
+    super(tech, name);
+    const escape = options.escape ?? 'html';
+    const ext = options.extension ?? extension;
+    if (!(['html', 'none'] as readonly string[]).includes(escape) || !/^\.[a-z0-9]+$/.test(ext)) {
+      throw new DeveloperError(
+        'leyyo.template.invalid-options',
+        `A template engine escapes html or none and has an extension such as .mustache`,
+        {
+          escape,
+          extension: ext,
+          hint: 'escape says how values are written into the text (html by default); the extension finds the template files.',
+          fix: ".template({ escape: 'none' }) for texts that are not HTML; .template({ extension: '.mustache' }), or leave them out.",
+        },
+      );
+    }
+    this.escape = escape;
+    this.extension = ext;
+    this.isCached = options.isCached ?? true;
+  }
+
+  /**
+   * Renders the template of the name with the data.
+   * @throws {DeveloperError} `leyyo.template.invalid-name`, `leyyo.template.not-found`, and the
+   * engine's error for a template it cannot compile (`leyyo.template.invalid-template`).
+   * @throws {TemplateRenderError} When rendering fails with this data.
+   */
+  render(name: string, data: TemplateData = {}): Promise<string> {
+    return this._run(name, () => this._compiledOf(name), data);
+  }
+
+  /**
+   * Renders a template given as text (stored elsewhere, e.g. in a database), never cached.
+   * @throws {DeveloperError} `leyyo.template.invalid-template`.
+   * @throws {TemplateRenderError} When rendering fails with this data.
+   */
+  renderText(source: string, data: TemplateData = {}): Promise<string> {
+    return this._run('(text)', () => this.compile(source, '(text)'), data);
+  }
+
+  /** Forgets the compiled templates, so the next render reads the files again. */
+  clear(): void {
+    this._compiled.clear();
+  }
+
+  /**
+   * The text of a template file by its name, in layers (the application's over the packages');
+   * `undefined` when none has it. Engines read their partials through it.
+   */
+  protected sourceOf(name: string): string | undefined {
+    const file = `${name}${this.extension}`;
+    for (const folder of [...packageAssets.folders()].reverse()) {
+      const full = path.join(folder.dir, 'templates', file);
+      if (fs.existsSync(full)) {
+        return fs.readFileSync(full, 'utf8');
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Compiles a template with the engine.
+   * @throws {DeveloperError} `leyyo.template.invalid-template` for a template it cannot read.
+   */
+  protected abstract compile(source: string, name: string): CompiledTemplate;
+
+  /**
+   * Compiles (or takes) a template and renders it; every failure comes as a rejection: a mistake
+   * of the template as it is, one of the data as `TemplateRenderError`.
+   */
+  private _run(
+    name: string,
+    compiledOf: () => CompiledTemplate,
+    data: TemplateData,
+  ): Promise<string> {
+    let compiled: CompiledTemplate;
+    try {
+      compiled = compiledOf();
+    } catch (e) {
+      return Promise.reject(
+        e instanceof Error ? e : new TemplateRenderError({ engine: this.name, template: name }),
+      );
+    }
+    try {
+      return Promise.resolve(compiled(data, templateHelpers));
+    } catch (e) {
+      return Promise.reject(
+        e instanceof DeveloperError
+          ? e
+          : TemplateRenderError.from(e, { engine: this.name, template: name }),
+      );
+    }
+  }
+
+  private _compiledOf(name: string): CompiledTemplate {
+    if (!NAME.test(name)) {
+      throw new DeveloperError(
+        'leyyo.template.invalid-name',
+        `A template is named in kebab-case: ${name}`,
+        {
+          template: name,
+          hint: 'A template is a file of the templates folder of the assets, found by its name; folders are joined with /.',
+          fix: "Render it by its file name without the extension: render('order-detail'), render('emails/welcome').",
+        },
+      );
+    }
+    const known = this._compiled.get(name);
+    if (known !== undefined) {
+      return known;
+    }
+    const source = this.sourceOf(name);
+    if (source === undefined) {
+      throw new DeveloperError('leyyo.template.not-found', `No template ${name}${this.extension}`, {
+        template: name,
+        engine: this.name,
+        folders: packageAssets.folders().map((f) => path.join(f.dir, 'templates')),
+        hint: 'Templates are files of src/assets/templates of the application (or of a package), copied to dist/assets by the build.',
+        fix: `Write src/assets/templates/${name}${this.extension} and build, or render another name.`,
+      });
+    }
+    const compiled = this.compile(source, name);
+    if (this.isCached) {
+      this._compiled.set(name, compiled);
+    }
+    return compiled;
+  }
+}
+
+provider.defineArea<TemplateProvider>({ area: 'template', base: TemplateProvider, multiple: true });

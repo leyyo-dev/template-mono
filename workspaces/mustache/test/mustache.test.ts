@@ -1,0 +1,94 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  asl,
+  callLanguage,
+  DeveloperError,
+  packageAssets,
+  packageGuard,
+  provider,
+} from '@leyyo/core';
+import { texts } from '@leyyo/common-i18n';
+import { TemplateRenderError } from '@leyyo/template';
+import { MUSTACHE_HELPER_NAMES, Mustache, TemplateMustache } from '@leyyo/template-mustache';
+
+afterEach(() => {
+  provider.$testClear('template');
+  provider.$testForgetPending();
+  packageAssets.$testReset();
+});
+
+/** An application folder with the files under `assets`. */
+function appWith(files: Readonly<Record<string, string>>): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'leyyo-mustache-'));
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  }
+  packageAssets.useAppDir(dir);
+  return dir;
+}
+
+describe('[1.1] Mustache', () => {
+  it('[1.1.1] renders values escaped, sections, lists and partials of the assets', async () => {
+    appWith({
+      'templates/order-detail.mustache':
+        '{{> header}}<h1>{{data.title}}</h1><ul>{{#data.lines}}<li>{{sku}} x{{qty}}</li>{{/data.lines}}</ul>{{^data.lines}}empty{{/data.lines}}{{{data.html}}}',
+      'templates/header.mustache': '<header>{{site.name}}</header>',
+    });
+    const engine = TemplateMustache.create().attach();
+    expect(engine.native).toBe(Mustache);
+    const text = await engine.render('order-detail', {
+      site: { name: 'Shop' },
+      data: { title: 'A & <B>', lines: [{ sku: 'a', qty: 2 }], html: '<b>x</b>' },
+    });
+    expect(text).toBe(
+      '<header>Shop</header><h1>A &amp; &lt;B&gt;</h1><ul><li>a x2</li></ul><b>x</b>',
+    );
+  });
+
+  it('[1.1.2] the helpers: texts in the language of the call, dates and numbers', async () => {
+    appWith({
+      'i18n/en.json': JSON.stringify({ 'acme.orders.Order': { status: 'Status <new>' } }),
+      'i18n/tr.json': JSON.stringify({ 'acme.orders.Order': { status: 'Durum' } }),
+      'templates/line.mustache':
+        '{{#t}}acme.orders.Order:status{{/t}}|{{#date}}{{at}}{{/date}}|{{#number}}{{total}}{{/number}}',
+    });
+    texts.load();
+    const engine = TemplateMustache.create().attach();
+    const data = { at: '2026-11-13T10:00:00Z', total: 1234.5 };
+    expect(await engine.render('line', data)).toBe('Status &lt;new&gt;|Nov 13, 2026|1,234.5');
+    await asl.run('app', async () => {
+      callLanguage.set('tr');
+      expect(await engine.render('line', data)).toBe('Durum|13 Kas 2026|1.234,5');
+    });
+    expect(MUSTACHE_HELPER_NAMES).toEqual(['t', 'date', 'number', 'config', 'context', 'app']);
+  });
+
+  it('[1.1.3] escape none for texts that are not HTML; a text template too', async () => {
+    const engine = TemplateMustache.create('plain').template({ escape: 'none' }).attach();
+    expect(await engine.renderText('Hi {{name}}', { name: '<Ada>' })).toBe('Hi <Ada>');
+  });
+
+  it('[1.1.4] a template that is not Mustache is a developer error; a failing value a render error', async () => {
+    const engine = TemplateMustache.create().attach();
+    await expect(engine.renderText('{{#open}}never closed')).rejects.toMatchObject({
+      code: 'leyyo.template.invalid-template',
+    });
+    await expect(engine.renderText('{{#open}}never closed')).rejects.toThrow(DeveloperError);
+    const data = {
+      get value(): string {
+        throw new Error('broken getter');
+      },
+    };
+    await expect(engine.renderText('{{value}}', data)).rejects.toThrow(TemplateRenderError);
+  });
+});
+
+describe('[1.2] package', () => {
+  it('[1.2.1] registers itself once per process', () => {
+    expect(packageGuard.has('@leyyo/template-mustache')).toBe(true);
+  });
+});
