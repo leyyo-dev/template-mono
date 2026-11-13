@@ -23,7 +23,8 @@
   "type": "module",
   "workspaces": [
     "workspaces/base",
-    "workspaces/mustache"
+    "workspaces/mustache",
+    "workspaces/sources"
   ],
   "engines": {
     "node": ">=26"

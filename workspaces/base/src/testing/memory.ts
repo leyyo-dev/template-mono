@@ -4,6 +4,8 @@ import {
   TemplateSetup,
   type CompiledTemplate,
   type TemplateData,
+  type TemplateHelper,
+  type TemplateHelpers,
   type TemplateSetupOptions,
 } from '../index.ts';
 
@@ -40,7 +42,8 @@ const ESCAPES: Readonly<Record<string, string>> = {
  * (`.templates({ 'order-detail': '<h1>{{order.title}}</h1>' })`) or files of the assets, with a
  * small syntax: `{{path}}` writes a value escaped, `{{{path}}}` as it is, `{{t root:key}}` a text
  * of the caller's language, `{{config Section:field}}` a value of the config that is not secret, `{{context name}}` one of the call, `{{app version}}` one of the application, `{{user name}}`
- * the caller's name. It keeps what it rendered (`rendered`), so a test checks the data a
+ * the caller's name, `{{name argument}}` a helper added with `templateHelpers.extend`
+ * (`{{source tenant:name}}`). It keeps what it rendered (`rendered`), so a test checks the data a
  * page got. Loops, sections and partials are not supported; a real engine has them.
  */
 export class TemplateMemory extends TemplateProvider<undefined> {
@@ -79,26 +82,17 @@ export class TemplateMemory extends TemplateProvider<undefined> {
     }
     return (data, helpers) => {
       const text = source.replace(
-        /\{\{\{\s*([\w.]+)\s*\}\}\}|\{\{\s*(t|config|context|app|user)\s+([^}]+?)\s*\}\}|\{\{\s*([\w.]+)\s*\}\}/g,
+        /\{\{\{\s*([\w.]+)\s*\}\}\}|\{\{\s*([a-zA-Z][\w-]*)\s+([^}]+?)\s*\}\}|\{\{\s*([\w.]+)\s*\}\}/g,
         (
-          _all,
+          all: string,
           raw: string | undefined,
           helper: string | undefined,
           ref: string | undefined,
           escaped: string | undefined,
         ) => {
-          if (ref !== undefined) {
-            return this._escape(
-              helper === 'config'
-                ? helpers.config(ref)
-                : helper === 'context'
-                  ? helpers.context(ref)
-                  : helper === 'app'
-                    ? helpers.app(ref)
-                    : helper === 'user'
-                      ? helpers.user(ref)
-                      : helpers.text(ref),
-            );
+          if (helper !== undefined && ref !== undefined) {
+            const apply = this._helperOf(helper, helpers);
+            return apply === undefined ? all : this._escape(apply(ref));
           }
           const value = this._valueAt(data, raw ?? escaped ?? '');
           const written =
@@ -115,6 +109,24 @@ export class TemplateMemory extends TemplateProvider<undefined> {
       this.rendered.push({ template: name, data, text });
       return text;
     };
+  }
+
+  /** The helper a template names: a built-in one or one of `templateHelpers.extend`. */
+  private _helperOf(name: string, helpers: TemplateHelpers): TemplateHelper | undefined {
+    switch (name) {
+      case 't':
+        return (ref) => helpers.text(ref);
+      case 'config':
+        return (ref) => helpers.config(ref);
+      case 'context':
+        return (ref) => helpers.context(ref);
+      case 'app':
+        return (ref) => helpers.app(ref);
+      case 'user':
+        return (ref) => helpers.user(ref);
+      default:
+        return helpers.extras.get(name);
+    }
   }
 
   private _valueAt(data: TemplateData, dotted: string): unknown {

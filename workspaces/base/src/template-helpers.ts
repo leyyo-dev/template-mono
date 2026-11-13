@@ -91,9 +91,53 @@ export interface TemplateHelpers {
    * @throws {DeveloperError} `leyyo.template.invalid-app` for a value that is not plain.
    */
   setApp(values: Readonly<Record<string, string | number | boolean>>): void;
-  /** Forgets the values of `setApp` and the claims of `setUserNameClaims`. Only for tests. */
+  /**
+   * The names of the helpers of Leyyo (`t`, `text`, `date`, ...); `extend` never takes one of
+   * them, and a package that names things the helpers read (a source key) keeps out of them.
+   */
+  readonly names: readonly string[];
+  /**
+   * Adds a helper that every engine gives like the built-in ones (Mustache:
+   * `{{#name}}...{{/name}}`, the memory engine: `{{name ...}}`): it takes the text the template
+   * gives it and answers a text, which the engine escapes like a value. Meant for packages that
+   * add a helper once, on import (`@leyyo/template-sources` adds `source`), before any template
+   * renders; the names are taken in the view of every template.
+   * @throws {DeveloperError} `leyyo.template.invalid-helper` for a name that is not kebab-case or
+   * camelCase, `leyyo.template.duplicate-helper` for a built-in name or one already added,
+   * `leyyo.template.late-helper` once a template has rendered.
+   */
+  extend(name: string, helper: TemplateHelper): void;
+  /** The helpers added with `extend`, by name; engines read them when they render. */
+  readonly extras: ReadonlyMap<string, TemplateHelper>;
+  /** Whether a template has rendered; helpers and what they read are set up before. */
+  readonly hasRendered: boolean;
+  /**
+   * Forgets the values of `setApp` and the claims of `setUserNameClaims`, and takes extensions
+   * again as before the first render; the helpers of `extend` stay (packages add them on import,
+   * once per process). Only for tests.
+   */
   $testReset(): void;
 }
+
+/** A helper added with `templateHelpers.extend`: the text the template gives, to a text. */
+export type TemplateHelper = (argument: string) => string;
+
+/** The built-in helpers, as templates name them. */
+const BUILT_IN_NAMES: readonly string[] = [
+  't',
+  'text',
+  'date',
+  'ago',
+  'number',
+  'money',
+  'config',
+  'context',
+  'app',
+  'user',
+];
+
+/** A name of an added helper: kebab-case (`my-helper`) or camelCase (`myHelper`). */
+const HELPER_NAME = /^[a-z][a-z0-9]*(?:(?:-[a-z0-9]+)+|(?:[A-Z][a-z0-9]*)*)$/;
 
 /** The units of `ago`: the unit, its seconds, and the span (in seconds) below which it is used. */
 const AGO_YEAR = ['year', 365 * 86400, Infinity] as const;
@@ -119,9 +163,79 @@ const USER_NAME_CLAIMS: readonly string[] = ['name', 'preferred_username'];
 /** The FQN of `@Secret`, as the pipes of a field name it. */
 const SECRET = 'leyyo.core.Secret';
 
+/** Whether a template has rendered: the provider starts it, the helpers close to extensions. */
+class TemplateRun {
+  private _hasStarted = false;
+
+  get hasStarted(): boolean {
+    return this._hasStarted;
+  }
+
+  /** Marks that a template renders; the provider calls it before every render. */
+  start(): void {
+    this._hasStarted = true;
+  }
+
+  /** As before the first render; `templateHelpers.$testReset()` calls it. */
+  reset(): void {
+    this._hasStarted = false;
+  }
+}
+
+/** The render state of the package; never exported from it. */
+export const templateRun = new TemplateRun();
+
 class TemplateHelpersImpl implements TemplateHelpers {
   private readonly _app = new Map<string, string | number | boolean>();
   private _userNameClaims: readonly string[] = USER_NAME_CLAIMS;
+  private readonly _extras = new Map<string, TemplateHelper>();
+  readonly names: readonly string[] = BUILT_IN_NAMES;
+
+  get extras(): ReadonlyMap<string, TemplateHelper> {
+    return this._extras;
+  }
+
+  get hasRendered(): boolean {
+    return templateRun.hasStarted;
+  }
+
+  extend(name: string, helper: TemplateHelper): void {
+    if (!HELPER_NAME.test(name)) {
+      throw new DeveloperError(
+        'leyyo.template.invalid-helper',
+        `A template helper is named in kebab-case or camelCase, not '${name}'`,
+        {
+          name,
+          hint: 'The name stands in every template like the built-in helpers ({{#name}}...{{/name}} in Mustache).',
+          fix: "Name it like the built-in ones: templateHelpers.extend('source', (argument) => ...).",
+        },
+      );
+    }
+    if (BUILT_IN_NAMES.includes(name) || this._extras.has(name)) {
+      throw new DeveloperError(
+        'leyyo.template.duplicate-helper',
+        `The template helper ${name} exists; a helper is never replaced`,
+        {
+          name,
+          known: [...BUILT_IN_NAMES, ...this._extras.keys()],
+          hint: 'The built-in helpers and the ones a package added keep their names; a second helper of a name would change templates written for the first.',
+          fix: 'Give the helper a name of its own.',
+        },
+      );
+    }
+    if (templateRun.hasStarted) {
+      throw new DeveloperError(
+        'leyyo.template.late-helper',
+        `The template helper ${name} comes after a template has rendered`,
+        {
+          name,
+          hint: 'Every template sees the same helpers; a helper added while templates render would answer some of them and not others.',
+          fix: 'Add the helper at startup, before the first render: import its package with the other packages of the application.',
+        },
+      );
+    }
+    this._extras.set(name, helper);
+  }
 
   t(root: string, key: string, params?: Readonly<Record<string, unknown>>): string {
     return texts.find(root, key, params === undefined ? {} : { params }) ?? key;
@@ -279,6 +393,7 @@ class TemplateHelpersImpl implements TemplateHelpers {
   $testReset(): void {
     this._app.clear();
     this._userNameClaims = USER_NAME_CLAIMS;
+    templateRun.reset();
   }
 
   ago(value: unknown): string {

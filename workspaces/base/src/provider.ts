@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DeveloperError, packageAssets, provider, Provider, ProviderSetup } from '@leyyo/core';
 import { TemplateRenderError } from './errors.ts';
-import { templateHelpers, type TemplateHelpers } from './template-helpers.ts';
+import { templateHelpers, templateRun, type TemplateHelpers } from './template-helpers.ts';
 
 /** How the values of the data are escaped in a rendered text. */
 export type TemplateEscape = 'html' | 'none';
@@ -201,6 +201,7 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
    */
   private _now(name: string, compiledOf: () => CompiledTemplate, data: TemplateData): string {
     const compiled = compiledOf();
+    templateRun.start();
     try {
       return compiled(data, templateHelpers);
     } catch (e) {

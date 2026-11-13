@@ -293,3 +293,41 @@ describe('[2.7] user', () => {
     });
   });
 });
+
+describe('[2.8] added helpers', () => {
+  it('[2.8.1] a helper of extend renders in the memory engine like a built-in one, escaped', async () => {
+    templateHelpers.extend('shout', (argument) => `${argument.toUpperCase()}<!>`);
+    expect(templateHelpers.extras.has('shout')).toBe(true);
+    const engine = TemplateMemory.create()
+      .templates({ hi: 'Hi {{shout ada}} {{nothing here}}' })
+      .attach();
+    expect(await engine.render('hi')).toBe('Hi ADA&lt;!&gt; {{nothing here}}');
+    expect(templateHelpers.hasRendered).toBe(true);
+  });
+
+  it('[2.8.2] a name is kebab-case or camelCase, never a built-in or a taken one', () => {
+    templateHelpers.extend('my-helper', (a) => a);
+    templateHelpers.extend('myHelper', (a) => a);
+    for (const name of ['My', 'my_helper', 'my-', '', '1x']) {
+      expect(() => {
+        templateHelpers.extend(name, (a) => a);
+      }).toThrow(expect.objectContaining({ code: 'leyyo.template.invalid-helper' }));
+    }
+    for (const name of [...templateHelpers.names, 'my-helper']) {
+      expect(() => {
+        templateHelpers.extend(name, (a) => a);
+      }).toThrow(expect.objectContaining({ code: 'leyyo.template.duplicate-helper' }));
+    }
+  });
+
+  it('[2.8.3] no helper is added once a template has rendered', () => {
+    TemplateMemory.create().templates({ x: 'x' }).attach().renderSync('x');
+    expect(() => {
+      templateHelpers.extend('late', (a) => a);
+    }).toThrow(expect.objectContaining({ code: 'leyyo.template.late-helper' }));
+    templateHelpers.$testReset();
+    expect(templateHelpers.hasRendered).toBe(false);
+    templateHelpers.extend('late', (a) => a);
+    expect(templateHelpers.extras.has('late')).toBe(true);
+  });
+});

@@ -18,4 +18,4 @@ export {
   type TemplateCliRequest,
   type TemplateEngineClass,
 } from './template-cli.ts';
-export { templateHelpers, type TemplateHelpers } from './template-helpers.ts';
+export { templateHelpers, type TemplateHelper, type TemplateHelpers } from './template-helpers.ts';

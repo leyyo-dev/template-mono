@@ -12,7 +12,7 @@ import {
   provider,
 } from '@leyyo/core';
 import { texts } from '@leyyo/common-i18n';
-import { TemplateRenderError } from '@leyyo/template';
+import { templateHelpers, TemplateRenderError } from '@leyyo/template';
 import { MUSTACHE_HELPER_NAMES, Mustache, TemplateMustache } from '@leyyo/template-mustache';
 
 afterEach(() => {
@@ -167,5 +167,17 @@ describe('[1.6] user', () => {
     await asl.run('http', async () => {
       expect(await engine.renderText(source)).toBe('Hi !');
     });
+  });
+});
+
+describe('[1.7] added helpers', () => {
+  it('[1.7.1] a helper of templateHelpers.extend is a section over the data, escaped', async () => {
+    templateHelpers.$testReset();
+    templateHelpers.extend('shout', (argument) => `${argument.toUpperCase()}<!>`);
+    const engine = TemplateMustache.create().attach();
+    expect(
+      await engine.renderText('{{#shout}}{{name}}{{/shout}}', { name: 'ada', shout: 'data' }),
+    ).toBe('ADA&lt;!&gt;');
+    templateHelpers.$testReset();
   });
 });

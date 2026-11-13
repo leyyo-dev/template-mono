@@ -16,7 +16,10 @@ export type TemplateMustacheOptions = TemplateSetupOptions;
 /** The setup of `TemplateMustache`: `.template(...)`, `.attach()`. */
 export class TemplateMustacheSetup extends TemplateSetup<TemplateMustache> {}
 
-/** The names the helpers of Leyyo take in the view of a template, over the data's own. */
+/**
+ * The names the built-in helpers of Leyyo take in the view of a template, over the data's own;
+ * the helpers of `templateHelpers.extend` take theirs too.
+ */
 export const MUSTACHE_HELPER_NAMES: readonly string[] = [
   't',
   'date',
@@ -57,10 +60,12 @@ const ESCAPES: Readonly<Record<string, string>> = {
  * - `{{#context}}correlationId{{/context}}`, `{{#app}}version{{/app}}`: the call and the application;
  * - `{{#config}}acme.shop.ShopConfig:supportEmail{{/config}}`: a config value that is not secret;
  * - `{{#user}}name{{/user}}`: the caller's own name, from the claims of the call (empty for an
- *   anonymous call).
+ *   anonymous call);
+ * - `{{#name}}argument{{/name}}`: a helper a package added with `templateHelpers.extend`
+ *   (`{{#source}}tenant:name{{/source}}` of `@leyyo/template-sources`).
  *
- * Their output is escaped like a value. `t`, `date`, `ago`, `number`, `money`, `config`, `context`, `app` and `user` are taken by the helpers in the
- * view; data never names a root key so.
+ * Their output is escaped like a value. `t`, `date`, `ago`, `number`, `money`, `config`, `context`, `app`, `user` and the added helpers are taken by
+ * the helpers in the view; data never names a root key so.
  */
 export class TemplateMustache extends TemplateProvider<typeof Mustache> {
   readonly native = Mustache;
@@ -117,6 +122,8 @@ export class TemplateMustache extends TemplateProvider<typeof Mustache> {
         context: section((ref) => helpers.context(ref)),
         app: section((field) => helpers.app(field)),
         user: section((field) => helpers.user(field)),
+        // The helpers packages added (templateHelpers.extend), as sections like the built-in ones.
+        ...Object.fromEntries([...helpers.extras].map(([n, f]) => [n, section(f)])),
       };
       return Mustache.render(source, view, (partial) => this.sourceOf(partial) ?? '', {
         escape,

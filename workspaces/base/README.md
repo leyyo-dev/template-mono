@@ -35,3 +35,14 @@ in the view, so the data never names a root key so.
   a text, other claims with `templateHelpers.setUserNameClaims([...])` at startup; nothing for an
   anonymous call. A name is personal data: only the caller's own page shows it, it is never
   logged and never put into an error (decided 2026-11-13).
+
+## Added helpers
+
+A package adds a helper of its own with `templateHelpers.extend(name, (argument) => text)`, once
+when it loads: every engine gives it like the built-in ones (Mustache
+`{{#name}}argument{{/name}}`, the memory engine `{{name argument}}`) and escapes what it answers.
+`@leyyo/template-sources` adds `source` this way. The base keeps the rules for every extension:
+the name is kebab-case or camelCase (`leyyo.template.invalid-helper`), never a built-in name
+(`templateHelpers.names`) nor one already added (`leyyo.template.duplicate-helper`), and no helper
+comes after a template has rendered (`leyyo.template.late-helper`, `templateHelpers.hasRendered`).
+An engine reads the added helpers from `helpers.extras` when it renders.
