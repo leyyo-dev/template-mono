@@ -196,3 +196,27 @@ describe('[2.4] context and app', () => {
     );
   });
 });
+
+interface InvoiceData {
+  readonly invoice: { readonly no: string };
+}
+
+declare module '@leyyo/template' {
+  interface TemplateDataMap {
+    invoice: InvoiceData;
+  }
+}
+
+describe('[2.5] data by name', () => {
+  it('[2.5.1] a name of TemplateDataMap needs its data; another name any data', async () => {
+    const engine = TemplateMemory.create()
+      .templates({ invoice: 'No {{invoice.no}}', other: 'x' })
+      .attach();
+    expect(await engine.render('invoice', { invoice: { no: 'A-1' } })).toBe('No A-1');
+    expect(await engine.render('other')).toBe('x');
+    // @ts-expect-error the data of invoice is InvoiceData
+    await engine.render('invoice', { order: 1 }).catch(() => undefined);
+    // @ts-expect-error invoice needs its data
+    await engine.render('invoice').catch(() => undefined);
+  });
+});

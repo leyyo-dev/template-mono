@@ -6,6 +6,7 @@ export {
   TemplateSetup,
   type CompiledTemplate,
   type TemplateData,
+  type TemplateDataMap,
   type TemplateEscape,
   type TemplateOptions,
   type TemplateSetupOptions,

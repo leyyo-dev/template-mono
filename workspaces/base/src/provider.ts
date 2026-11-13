@@ -39,6 +39,23 @@ export class TemplateSetup<
 /** The data a template gets: an object, its keys the names the template uses. */
 export type TemplateData = Readonly<Record<string, unknown>>;
 
+/**
+ * The data of each template by its name, written by the application so a wrong data is caught
+ * when it compiles; empty here. Augment it next to the templates:
+ *
+ * ```ts
+ * declare module '@leyyo/template' {
+ *   interface TemplateDataMap {
+ *     'order-detail': OrderDetailData;
+ *   }
+ * }
+ * ```
+ *
+ * A name written there needs its data; another name takes any `TemplateData`, or none.
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled by declaration merging in applications
+export interface TemplateDataMap {}
+
 /** A template an engine compiled: renders data, with the helpers of Leyyo, to a text. */
 export type CompiledTemplate = (data: TemplateData, helpers: TemplateHelpers) => string;
 
@@ -99,13 +116,17 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
   }
 
   /**
-   * Renders the template of the name with the data.
+   * Renders the template of the name with the data, typed by `TemplateDataMap` when the
+   * application wrote the name there.
    * @throws {DeveloperError} `leyyo.template.invalid-name`, `leyyo.template.not-found`, and the
    * engine's error for a template it cannot compile (`leyyo.template.invalid-template`).
    * @throws {TemplateRenderError} When rendering fails with this data.
    */
-  render(name: string, data: TemplateData = {}): Promise<string> {
-    return this._run(name, () => this._compiledOf(name), data);
+  render<T extends string>(
+    name: T,
+    ...[data]: T extends keyof TemplateDataMap ? [data: TemplateDataMap[T]] : [data?: TemplateData]
+  ): Promise<string> {
+    return this._run(name, () => this._compiledOf(name), (data ?? {}) as TemplateData);
   }
 
   /**
