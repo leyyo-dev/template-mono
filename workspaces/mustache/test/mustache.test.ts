@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   asl,
+  AUTH_CLAIMS,
   callLanguage,
   DeveloperError,
   packageAssets,
@@ -73,6 +74,7 @@ describe('[1.1] Mustache', () => {
       'config',
       'context',
       'app',
+      'user',
     ]);
   });
 
@@ -143,13 +145,27 @@ describe('[1.5] texts with placeholders', () => {
     });
     texts.load();
     const engine = TemplateMustache.create().attach();
-    const source = '{{#user}}{{#t}}acme.orders.Order:greeting{{/t}}{{/user}}';
-    expect(await engine.renderText(source, { user: { name: '<Ada>', count: 3 } })).toBe(
+    const source = '{{#customer}}{{#t}}acme.orders.Order:greeting{{/t}}{{/customer}}';
+    expect(await engine.renderText(source, { customer: { name: '<Ada>', count: 3 } })).toBe(
       'Hello &lt;Ada&gt;, &lt;b&gt;3&lt;&#x2F;b&gt; orders',
     );
     const plain = TemplateMustache.create('plain').template({ escape: 'none' }).attach();
-    expect(await plain.renderText(source, { user: { name: 'Ada', count: 3 } })).toBe(
+    expect(await plain.renderText(source, { customer: { name: 'Ada', count: 3 } })).toBe(
       'Hello Ada, <b>3</b> orders',
     );
+  });
+});
+
+describe('[1.6] user', () => {
+  it("[1.6.1] the caller's name from the claims of the call, escaped; nothing when anonymous", async () => {
+    const engine = TemplateMustache.create().attach();
+    const source = 'Hi {{#user}}name{{/user}}!';
+    await asl.run('http', async () => {
+      asl.set(AUTH_CLAIMS, { sub: 'u-1', name: '<Ada>' });
+      expect(await engine.renderText(source, { user: 'data never wins' })).toBe('Hi &lt;Ada&gt;!');
+    });
+    await asl.run('http', async () => {
+      expect(await engine.renderText(source)).toBe('Hi !');
+    });
   });
 });

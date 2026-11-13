@@ -39,7 +39,8 @@ const ESCAPES: Readonly<Record<string, string>> = {
  * A template engine in memory for tests (`prv.6.8`): templates given in code
  * (`.templates({ 'order-detail': '<h1>{{order.title}}</h1>' })`) or files of the assets, with a
  * small syntax: `{{path}}` writes a value escaped, `{{{path}}}` as it is, `{{t root:key}}` a text
- * of the caller's language, `{{config Section:field}}` a value of the config that is not secret, `{{context name}}` one of the call, `{{app version}}` one of the application. It keeps what it rendered (`rendered`), so a test checks the data a
+ * of the caller's language, `{{config Section:field}}` a value of the config that is not secret, `{{context name}}` one of the call, `{{app version}}` one of the application, `{{user name}}`
+ * the caller's name. It keeps what it rendered (`rendered`), so a test checks the data a
  * page got. Loops, sections and partials are not supported; a real engine has them.
  */
 export class TemplateMemory extends TemplateProvider<undefined> {
@@ -78,7 +79,7 @@ export class TemplateMemory extends TemplateProvider<undefined> {
     }
     return (data, helpers) => {
       const text = source.replace(
-        /\{\{\{\s*([\w.]+)\s*\}\}\}|\{\{\s*(t|config|context|app)\s+([^}]+?)\s*\}\}|\{\{\s*([\w.]+)\s*\}\}/g,
+        /\{\{\{\s*([\w.]+)\s*\}\}\}|\{\{\s*(t|config|context|app|user)\s+([^}]+?)\s*\}\}|\{\{\s*([\w.]+)\s*\}\}/g,
         (
           _all,
           raw: string | undefined,
@@ -94,7 +95,9 @@ export class TemplateMemory extends TemplateProvider<undefined> {
                   ? helpers.context(ref)
                   : helper === 'app'
                     ? helpers.app(ref)
-                    : helpers.text(ref),
+                    : helper === 'user'
+                      ? helpers.user(ref)
+                      : helpers.text(ref),
             );
           }
           const value = this._valueAt(data, raw ?? escaped ?? '');

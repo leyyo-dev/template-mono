@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   asl,
+  AUTH_CLAIMS,
   callLanguage,
   Config,
   config,
@@ -247,5 +248,48 @@ describe('[2.6] at once', () => {
       },
     };
     expect(() => engine.renderSync('hi', data)).toThrow(TemplateRenderError);
+  });
+});
+
+describe('[2.7] user', () => {
+  it('[2.7.1] the name from the first claim that holds a text; empty when anonymous or outside a call', async () => {
+    const engine = TemplateMemory.create().templates({ hi: 'Hi {{user name}}' }).attach();
+    await asl.run('http', async () => {
+      asl.set(AUTH_CLAIMS, { sub: 'u-1', name: ' ', preferred_username: 'ada<' });
+      expect(await engine.render('hi')).toBe('Hi ada&lt;');
+      asl.set(AUTH_CLAIMS, { sub: 'u-1', name: 'Ada Lovelace', preferred_username: 'ada' });
+      expect(await engine.render('hi')).toBe('Hi Ada Lovelace');
+      asl.set(AUTH_CLAIMS, { sub: 'u-1' });
+      expect(templateHelpers.user('name')).toBe('');
+    });
+    asl.run('http', () => {
+      expect(templateHelpers.user('name')).toBe('');
+    });
+    expect(templateHelpers.user('name')).toBe('');
+  });
+
+  it('[2.7.2] the claims of the name are set at startup; other fields and the value stay out of errors', () => {
+    templateHelpers.setUserNameClaims(['display_name', 'name']);
+    asl.run('http', () => {
+      asl.set(AUTH_CLAIMS, { name: 'Ada', display_name: 'Countess' });
+      expect(templateHelpers.user('name')).toBe('Countess');
+      let thrown: unknown;
+      try {
+        templateHelpers.user('email');
+      } catch (e) {
+        thrown = e;
+      }
+      expect(thrown).toBeInstanceOf(DeveloperError);
+      expect(thrown).toMatchObject({ code: 'leyyo.template.invalid-user' });
+      expect(JSON.stringify((thrown as DeveloperError).params)).not.toContain('Countess');
+    });
+    expect(() => {
+      templateHelpers.setUserNameClaims([]);
+    }).toThrow(expect.objectContaining({ code: 'leyyo.template.invalid-user' }));
+    templateHelpers.$testReset();
+    asl.run('http', () => {
+      asl.set(AUTH_CLAIMS, { name: 'Ada', display_name: 'Countess' });
+      expect(templateHelpers.user('name')).toBe('Ada');
+    });
   });
 });

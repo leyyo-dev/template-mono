@@ -26,6 +26,7 @@ export const MUSTACHE_HELPER_NAMES: readonly string[] = [
   'config',
   'context',
   'app',
+  'user',
 ];
 
 const ESCAPES: Readonly<Record<string, string>> = {
@@ -54,9 +55,11 @@ const ESCAPES: Readonly<Record<string, string>> = {
  * - `{{#money}}{{order.total}} {{order.currency}}{{/money}}`: an amount in its currency (the
  *   code comes with the data, never from the language);
  * - `{{#context}}correlationId{{/context}}`, `{{#app}}version{{/app}}`: the call and the application;
- * - `{{#config}}acme.shop.ShopConfig:supportEmail{{/config}}`: a config value that is not secret.
+ * - `{{#config}}acme.shop.ShopConfig:supportEmail{{/config}}`: a config value that is not secret;
+ * - `{{#user}}name{{/user}}`: the caller's own name, from the claims of the call (empty for an
+ *   anonymous call).
  *
- * Their output is escaped like a value. `t`, `date`, `ago`, `number`, `money`, `config`, `context` and `app` are taken by the helpers in the
+ * Their output is escaped like a value. `t`, `date`, `ago`, `number`, `money`, `config`, `context`, `app` and `user` are taken by the helpers in the
  * view; data never names a root key so.
  */
 export class TemplateMustache extends TemplateProvider<typeof Mustache> {
@@ -113,6 +116,7 @@ export class TemplateMustache extends TemplateProvider<typeof Mustache> {
         config: section((ref) => helpers.config(ref)),
         context: section((ref) => helpers.context(ref)),
         app: section((field) => helpers.app(field)),
+        user: section((field) => helpers.user(field)),
       };
       return Mustache.render(source, view, (partial) => this.sourceOf(partial) ?? '', {
         escape,

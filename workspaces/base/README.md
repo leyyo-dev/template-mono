@@ -17,3 +17,21 @@
 # @leyyo/template
 
 The template area of Leyyo and its engines as providers: pages, email bodies, messages and generated files from templates
+
+## Helpers
+
+A template reads only its data and the helpers of `TemplateHelpers` (`templateHelpers`), which
+every engine gives in its own syntax (Mustache: `{{#t}}root:key{{/t}}`): `t`, `date`, `ago`,
+`number`, `money`, `config` (never a `@Secret()` field), `context` (`correlationId`, `language`
+and the context fields declared with `render: true`), `app` and `user`. Their names are taken
+in the view, so the data never names a root key so.
+
+- `{{#context}}leyyo.caller.Csrf.token{{/context}}` writes the CSRF token of
+  `@leyyo/caller-csrf` into a form (`<input type="hidden" name="_csrf" value="...">`); the
+  token is a context field marked `render`, so the two packages do not depend on each other
+  (decided 2026-11-13).
+- `{{#user}}name{{/user}}` writes the caller's own display name from the claims of the call
+  (`AUTH_CLAIMS` of `@leyyo/core`): the first of the claims `name`, `preferred_username` that holds
+  a text, other claims with `templateHelpers.setUserNameClaims([...])` at startup; nothing for an
+  anonymous call. A name is personal data: only the caller's own page shows it, it is never
+  logged and never put into an error (decided 2026-11-13).

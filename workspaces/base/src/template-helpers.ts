@@ -1,6 +1,7 @@
 import {
   $leyyoAslFieldsWhere,
   asl,
+  AUTH_CLAIMS,
   callLanguage,
   config,
   DeveloperError,
@@ -63,6 +64,21 @@ export interface TemplateHelpers {
    */
   context(reference: string): string;
   /**
+   * A value of the caller, from the claims of the call (`AUTH_CLAIMS` of `@leyyo/core`, written by
+   * the security package): `name`, the caller's display name, the first claim of
+   * `setUserNameClaims` that holds a text (`name`, then `preferred_username`, by default); an
+   * empty text for an anonymous call or outside a call. Only the caller's own page shows it: a
+   * name is personal data, so it is never logged and never in an error (the user, 2026-11-13).
+   * @throws {DeveloperError} `leyyo.template.invalid-user` for a field other than `name`.
+   */
+  user(field: string): string;
+  /**
+   * Which claims hold the caller's name, tried in order, once at startup:
+   * `templateHelpers.setUserNameClaims(['display_name', 'name'])`.
+   * @throws {DeveloperError} `leyyo.template.invalid-user` for an empty list or an empty name.
+   */
+  setUserNameClaims(claims: readonly string[]): void;
+  /**
    * A value of the application: `name`, `serviceName`, `version`, `description` of its
    * package.json (`systemInfo`), and the values the application gave with `setApp` (the
    * environment...), which win; an empty text when it has none. Nothing of the host.
@@ -75,7 +91,7 @@ export interface TemplateHelpers {
    * @throws {DeveloperError} `leyyo.template.invalid-app` for a value that is not plain.
    */
   setApp(values: Readonly<Record<string, string | number | boolean>>): void;
-  /** Forgets the values of `setApp`. Only for tests. */
+  /** Forgets the values of `setApp` and the claims of `setUserNameClaims`. Only for tests. */
   $testReset(): void;
 }
 
@@ -94,11 +110,18 @@ const AGO_UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number, number
 /** The fields of `systemInfo` a template may read: what the application says of itself. */
 const APP_FIELDS = ['name', 'serviceName', 'version', 'description'] as const;
 
+/** The fields of the caller a template may read. */
+const USER_FIELDS = ['name'] as const;
+
+/** The claims that hold the caller's name, by default: OpenID Connect's own, then the login. */
+const USER_NAME_CLAIMS: readonly string[] = ['name', 'preferred_username'];
+
 /** The FQN of `@Secret`, as the pipes of a field name it. */
 const SECRET = 'leyyo.core.Secret';
 
 class TemplateHelpersImpl implements TemplateHelpers {
   private readonly _app = new Map<string, string | number | boolean>();
+  private _userNameClaims: readonly string[] = USER_NAME_CLAIMS;
 
   t(root: string, key: string, params?: Readonly<Record<string, unknown>>): string {
     return texts.find(root, key, params === undefined ? {} : { params }) ?? key;
@@ -174,6 +197,48 @@ class TemplateHelpersImpl implements TemplateHelpers {
     return this._write(asl.isActive ? (asl.find(field.token) ?? field.rule.default) : undefined);
   }
 
+  user(field: string): string {
+    const name = field.trim();
+    if (!(USER_FIELDS as readonly string[]).includes(name)) {
+      throw new DeveloperError(
+        'leyyo.template.invalid-user',
+        `A template reads the caller's name, not ${field}`,
+        {
+          field,
+          known: USER_FIELDS,
+          hint: "The user helper shows the caller's own name from the claims of the call; other claims stay out of texts.",
+          fix: 'Write {{#user}}name{{/user}}; give the template anything else of the user in its data.',
+        },
+      );
+    }
+    const claims = asl.isActive ? asl.find(AUTH_CLAIMS) : undefined;
+    if (claims === undefined) {
+      return '';
+    }
+    for (const claim of this._userNameClaims) {
+      const value = claims[claim];
+      if (typeof value === 'string' && value.trim() !== '') {
+        return value;
+      }
+    }
+    return '';
+  }
+
+  setUserNameClaims(claims: readonly string[]): void {
+    if (claims.length === 0 || claims.some((c) => c.trim() === '')) {
+      throw new DeveloperError(
+        'leyyo.template.invalid-user',
+        "The claims of the caller's name are a list of claim names",
+        {
+          claims,
+          hint: 'The user helper tries the claims in order and shows the first that holds a text.',
+          fix: "Name the claims: templateHelpers.setUserNameClaims(['name', 'preferred_username']).",
+        },
+      );
+    }
+    this._userNameClaims = claims.map((c) => c.trim());
+  }
+
   app(field: string): string {
     const name = field.trim();
     const own = this._app.get(name);
@@ -213,6 +278,7 @@ class TemplateHelpersImpl implements TemplateHelpers {
 
   $testReset(): void {
     this._app.clear();
+    this._userNameClaims = USER_NAME_CLAIMS;
   }
 
   ago(value: unknown): string {

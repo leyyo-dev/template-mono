@@ -9,4 +9,4 @@
   - No EJS and no Eta (decided 2026-11-10): their templates run any JavaScript; a template gets
     only the data it is given.
   - Each one escapes HTML by default and gives the helpers of `TemplateHelpers` (`t`, `date`,
-    `number`, `config`, `context`, `app`) in its own syntax.
+    `number`, `config`, `context`, `app`, `user`) in its own syntax.
