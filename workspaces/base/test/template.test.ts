@@ -119,6 +119,18 @@ describe('[2.2] helpers', () => {
     expect(templateHelpers.date('not a date')).toBe('not a date');
     expect(templateHelpers.number('x')).toBe('x');
   });
+
+  it('[2.2.3] formats follow the locale a locale package set; the language stays apart', async () => {
+    const engine = TemplateMemory.create()
+      .templates({ l: '{{context language}}/{{context locale}}' })
+      .attach();
+    await asl.run('app', async () => {
+      callLanguage.setLocale('pt-BR-x-legal');
+      expect(templateHelpers.number(1234.5)).toBe('1.234,5');
+      expect(templateHelpers.date('2026-11-13T10:00:00Z')).toBe('13 de nov. de 2026');
+      expect(await engine.render('l')).toBe('pt/pt-BR-x-legal');
+    });
+  });
 });
 
 @Config('acme.shop.ShopConfig', { prefix: 'SHOP' })

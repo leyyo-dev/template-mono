@@ -10,8 +10,11 @@ import {
 } from '@leyyo/core';
 import { texts } from '@leyyo/common-i18n';
 
-/** The language of a formatted value: the call's, else English. */
-const languageOf = (): string => callLanguage.value;
+/**
+ * The locale of a formatted value: the call's full locale (`pt-BR` when a locale package set it,
+ * `Intl` ignoring a private-use part such as `-x-legal`), else its language, else English.
+ */
+const languageOf = (): string => callLanguage.locale;
 
 /**
  * What a template may call besides its data: texts in the caller's language and dates and
@@ -56,7 +59,8 @@ export interface TemplateHelpers {
    */
   config(reference: string): string;
   /**
-   * A value of the running call's context: `correlationId`, `language`, or a field declared with
+   * A value of the running call's context: `correlationId`, `language`, `locale` (the full locale,
+   * `callLanguage.locale`), or a field declared with
    * `render: true` in `defineAslRules` (`acme.shop.Ctx.tenantName`, the FQN of the rule set and the
    * field; the user, 2026-11-10); an empty text outside a call or when the call has none. A field
    * without `render` is never given (and `render` never goes with `pii`). Objects are JSON.
@@ -295,6 +299,9 @@ class TemplateHelpersImpl implements TemplateHelpers {
     }
     if (name === 'language') {
       return asl.isActive ? callLanguage.value : '';
+    }
+    if (name === 'locale') {
+      return asl.isActive ? callLanguage.locale : '';
     }
     const field = $leyyoAslFieldsWhere('render').find((f) => f.token.fqn === name);
     if (field === undefined) {

@@ -22,8 +22,11 @@ The template area of Leyyo and its engines as providers: pages, email bodies, me
 
 A template reads only its data and the helpers of `TemplateHelpers` (`templateHelpers`), which
 every engine gives in its own syntax (Mustache: `{{#t}}root:key{{/t}}`): `t`, `date`, `ago`,
-`number`, `money`, `config` (never a `@Secret()` field), `context` (`correlationId`, `language`
-and the context fields declared with `render: true`), `app` and `user`. Their names are taken
+`number`, `money`, `config` (never a `@Secret()` field), `context` (`correlationId`, `language`,
+`locale` and the context fields declared with `render: true`), `app` and `user`. `t`, `date`,
+`ago`, `number` and `money` follow the call's locale (`callLanguage.locale` of `@leyyo/core`): the
+full tag a locale package such as `@leyyo/i18n-locale` set (`pt-BR`; `Intl` ignores a private-use
+part such as `-x-legal`), else the language. Their names are taken
 in the view, so the data never names a root key so.
 
 - `{{#context}}leyyo.caller.Csrf.token{{/context}}` writes the CSRF token of
