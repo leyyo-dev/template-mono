@@ -11,4 +11,11 @@ export {
   type TemplateOptions,
   type TemplateSetupOptions,
 } from './provider.ts';
+export {
+  templateCli,
+  type TemplateCli,
+  type TemplateCliLoader,
+  type TemplateCliRequest,
+  type TemplateEngineClass,
+} from './template-cli.ts';
 export { templateHelpers, type TemplateHelpers } from './template-helpers.ts';
