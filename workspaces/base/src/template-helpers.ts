@@ -1,12 +1,11 @@
 import {
+  $leyyoAslFieldsWhere,
   asl,
   callLanguage,
   config,
   DeveloperError,
   fieldsOf,
-  findByFqn,
   systemInfo,
-  Token,
 } from '@leyyo/core';
 import { texts } from '@leyyo/common-i18n';
 
@@ -56,19 +55,28 @@ export interface TemplateHelpers {
    */
   config(reference: string): string;
   /**
-   * A value of the running call's context (`asl`): `correlationId`, `kind`, or a value by the FQN
-   * of its token (`acme.shop.TenantId`); an empty text outside a call or when the call has none. A
-   * value marked as personal data (`pii`) is never given. Objects are written as JSON.
-   * @throws {DeveloperError} `leyyo.template.invalid-context` for a name that is no token,
-   * `leyyo.template.pii-context` for personal data.
+   * A value of the running call's context: `correlationId`, `language`, or a field declared with
+   * `render: true` in `defineAslRules` (`acme.shop.Ctx.tenantName`, the FQN of the rule set and the
+   * field; the user, 2026-11-10); an empty text outside a call or when the call has none. A field
+   * without `render` is never given (and `render` never goes with `pii`). Objects are JSON.
+   * @throws {DeveloperError} `leyyo.template.invalid-context` for a name that is no such field.
    */
   context(reference: string): string;
   /**
-   * A value of the application (`systemInfo`): `name`, `serviceName`, `version` or `description`
-   * of its package.json; an empty text when it has none. Nothing of the host (pid, host name).
-   * @throws {DeveloperError} `leyyo.template.invalid-app` for another name.
+   * A value of the application: `name`, `serviceName`, `version`, `description` of its
+   * package.json (`systemInfo`), and the values the application gave with `setApp` (the
+   * environment...), which win; an empty text when it has none. Nothing of the host.
+   * @throws {DeveloperError} `leyyo.template.invalid-app` for a name it has not.
    */
   app(field: string): string;
+  /**
+   * Adds or replaces values of `app`, once at startup: plain values only (texts, numbers,
+   * booleans); what changes per call belongs to the data or the context.
+   * @throws {DeveloperError} `leyyo.template.invalid-app` for a value that is not plain.
+   */
+  setApp(values: Readonly<Record<string, string | number | boolean>>): void;
+  /** Forgets the values of `setApp`. Only for tests. */
+  $testReset(): void;
 }
 
 /** The units of `ago`: the unit, its seconds, and the span (in seconds) below which it is used. */
@@ -90,6 +98,8 @@ const APP_FIELDS = ['name', 'serviceName', 'version', 'description'] as const;
 const SECRET = 'leyyo.core.Secret';
 
 class TemplateHelpersImpl implements TemplateHelpers {
+  private readonly _app = new Map<string, string | number | boolean>();
+
   t(root: string, key: string, params?: Readonly<Record<string, unknown>>): string {
     return texts.find(root, key, params === undefined ? {} : { params }) ?? key;
   }
@@ -146,49 +156,63 @@ class TemplateHelpersImpl implements TemplateHelpers {
     if (name === 'correlationId') {
       return asl.correlationId ?? '';
     }
-    if (name === 'kind') {
-      return asl.kind ?? '';
+    if (name === 'language') {
+      return asl.isActive ? callLanguage.value : '';
     }
-    const key = findByFqn(name);
-    if (!(key instanceof Token)) {
+    const field = $leyyoAslFieldsWhere('render').find((f) => f.token.fqn === name);
+    if (field === undefined) {
       throw new DeveloperError(
         'leyyo.template.invalid-context',
-        `A template reads a value of the call by the FQN of its token, not ${reference}`,
+        `A template reads correlationId, language or a context field marked render, not ${reference}`,
         {
           reference,
-          hint: 'The context helper reads the running call (asl): correlationId, kind, or a value by its token.',
-          fix: "Name a token: {{#context}}acme.shop.TenantId{{/context}} for token<string>('acme.shop.TenantId').",
+          hint: 'A context field reaches templates only when its declaration says so: render: true in defineAslRules (never with pii).',
+          fix: "Mark the field: defineAslRules('acme.shop.Ctx', { tenantName: { type: 'text', render: true } }), then {{#context}}acme.shop.Ctx.tenantName{{/context}}.",
         },
       );
     }
-    if (asl.isPii(key)) {
-      throw new DeveloperError(
-        'leyyo.template.pii-context',
-        `A template never reads the personal data ${reference} from the call`,
-        {
-          reference,
-          hint: 'A value marked pii stays out of every text that leaves the service through a template.',
-          fix: 'Give the template what it may show in its data, chosen by the code that renders it.',
-        },
-      );
-    }
-    return this._write(asl.find(key));
+    return this._write(asl.isActive ? (asl.find(field.token) ?? field.rule.default) : undefined);
   }
 
   app(field: string): string {
     const name = field.trim();
+    const own = this._app.get(name);
+    if (own !== undefined) {
+      return this._write(own);
+    }
     if (!(APP_FIELDS as readonly string[]).includes(name)) {
       throw new DeveloperError(
         'leyyo.template.invalid-app',
-        `A template reads name, serviceName, version or description of the application, not ${field}`,
+        `A template reads name, serviceName, version, description or a value of setApp, not ${field}`,
         {
           field,
-          hint: 'The app helper reads what the package.json of the application says; nothing of the host.',
-          fix: 'Name one of them: {{#app}}version{{/app}}.',
+          known: [...APP_FIELDS, ...this._app.keys()],
+          hint: 'The app helper reads what the package.json of the application says and what it gave at startup; nothing of the host.',
+          fix: "Name one of them ({{#app}}version{{/app}}), or give it at startup: templateHelpers.setApp({ environment: 'prod' }).",
         },
       );
     }
     return this._write(systemInfo[name as (typeof APP_FIELDS)[number]]);
+  }
+
+  setApp(values: Readonly<Record<string, string | number | boolean>>): void {
+    const wrong = Object.entries(values).filter(
+      ([, v]) => !['string', 'number', 'boolean'].includes(typeof v),
+    );
+    if (wrong.length > 0) {
+      throw new DeveloperError('leyyo.template.invalid-app', 'The values of app are plain values', {
+        keys: wrong.map(([k]) => k),
+        hint: 'app holds what the application says of itself once: texts, numbers, booleans.',
+        fix: "Give plain values: templateHelpers.setApp({ environment: 'prod' }); what changes per call goes into the data.",
+      });
+    }
+    for (const [key, value] of Object.entries(values)) {
+      this._app.set(key, value);
+    }
+  }
+
+  $testReset(): void {
+    this._app.clear();
   }
 
   ago(value: unknown): string {

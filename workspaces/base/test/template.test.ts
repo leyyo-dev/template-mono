@@ -12,8 +12,8 @@ import {
   packageAssets,
   provider,
   Secret,
+  defineAslRules,
   systemInfo,
-  token,
 } from '@leyyo/core';
 import { texts } from '@leyyo/common-i18n';
 import { templateHelpers, TemplateRenderError } from '@leyyo/template';
@@ -23,6 +23,7 @@ afterEach(() => {
   provider.$testClear('template');
   provider.$testForgetPending();
   packageAssets.$testReset();
+  templateHelpers.$testReset();
 });
 
 /** An application folder with the files under `assets`. */
@@ -154,44 +155,56 @@ describe('[2.3] config', () => {
   });
 });
 
-const TENANT = token<string>('acme.shop.TenantId');
-const EMAIL = token<string>('acme.shop.CallerEmail');
+const shopCtx = defineAslRules<{ tenantName: string; email: string; plan: string }>(
+  'acme.shop.Ctx',
+  {
+    tenantName: { type: 'text', render: true },
+    email: { type: 'text', pii: true },
+    plan: { type: 'text', default: 'free', render: true },
+  },
+);
 
 describe('[2.4] context and app', () => {
-  it('[2.4.1] values of the call; personal data never; outside a call empty', async () => {
-    asl.$leyyo.markPii(EMAIL);
+  it('[2.4.1] the correlation id, the language and fields marked render; no other field', async () => {
     const engine = TemplateMemory.create()
       .templates({
-        head: '{{context acme.shop.TenantId}}/{{context correlationId}}/{{context kind}}',
+        head: '{{context acme.shop.Ctx.tenantName}}/{{context acme.shop.Ctx.plan}}/{{context correlationId}}/{{context language}}',
       })
       .attach();
     await asl.run(
       'http',
       async () => {
-        expect(await engine.render('head')).toBe('t-7/c-1/http');
-        expect(() => templateHelpers.context('acme.shop.CallerEmail')).toThrow(
-          expect.objectContaining({ code: 'leyyo.template.pii-context' }),
+        shopCtx.set('tenantName', 'Acme');
+        shopCtx.set('email', 'a@b.test');
+        callLanguage.set('tr');
+        expect(await engine.render('head')).toBe('Acme/free/c-1/tr');
+        expect(() => templateHelpers.context('acme.shop.Ctx.email')).toThrow(
+          expect.objectContaining({ code: 'leyyo.template.invalid-context' }),
         );
       },
-      {
-        correlationId: 'c-1',
-        values: [
-          [TENANT, 't-7'],
-          [EMAIL, 'a@b.test'],
-        ],
-      },
+      { correlationId: 'c-1' },
     );
-    expect(templateHelpers.context('acme.shop.TenantId')).toBe('');
+    expect(templateHelpers.context('acme.shop.Ctx.tenantName')).toBe('');
     expect(() => templateHelpers.context('acme.shop.Nothing')).toThrow(
       expect.objectContaining({ code: 'leyyo.template.invalid-context' }),
     );
   });
 
-  it('[2.4.2] what the application says of itself; nothing of the host', async () => {
-    const engine = TemplateMemory.create().templates({ foot: 'v{{app version}}' }).attach();
-    expect(await engine.render('foot')).toBe(`v${systemInfo.version ?? ''}`);
+  it('[2.4.2] what the application says of itself and gives at startup; nothing of the host', async () => {
+    const engine = TemplateMemory.create()
+      .templates({ foot: 'v{{app version}} {{app environment}}' })
+      .attach();
+    templateHelpers.setApp({ environment: 'prod' });
+    expect(await engine.render('foot')).toBe(`v${systemInfo.version ?? ''} prod`);
     expect(templateHelpers.app('name')).toBe(systemInfo.name ?? '');
     expect(() => templateHelpers.app('hostname')).toThrow(
+      expect.objectContaining({ code: 'leyyo.template.invalid-app' }),
+    );
+    expect(() => {
+      templateHelpers.setApp({ build: {} as unknown as string });
+    }).toThrow(expect.objectContaining({ code: 'leyyo.template.invalid-app' }));
+    templateHelpers.$testReset();
+    expect(() => templateHelpers.app('environment')).toThrow(
       expect.objectContaining({ code: 'leyyo.template.invalid-app' }),
     );
   });
