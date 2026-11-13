@@ -233,3 +233,19 @@ describe('[2.5] data by name', () => {
     await engine.render('invoice').catch(() => undefined);
   });
 });
+
+describe('[2.6] at once', () => {
+  it('[2.6.1] renderSync answers the text or throws the same errors', () => {
+    const engine = TemplateMemory.create().templates({ hi: 'Hi {{name}}' }).attach();
+    expect(engine.renderSync('hi', { name: '<A>' })).toBe('Hi &lt;A&gt;');
+    expect(() => engine.renderSync('missing')).toThrow(
+      expect.objectContaining({ code: 'leyyo.template.not-found' }),
+    );
+    const data = {
+      get name(): string {
+        throw new Error('broken getter');
+      },
+    };
+    expect(() => engine.renderSync('hi', data)).toThrow(TemplateRenderError);
+  });
+});

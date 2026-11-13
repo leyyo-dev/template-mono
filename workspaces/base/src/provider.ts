@@ -130,6 +130,19 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
   }
 
   /**
+   * Renders the template of the name at once, for callers that cannot wait (an error filter of
+   * the HTTP server); every engine of the area renders synchronously.
+   * @throws {DeveloperError} As `render`.
+   * @throws {TemplateRenderError} When rendering fails with this data.
+   */
+  renderSync<T extends string>(
+    name: T,
+    ...[data]: T extends keyof TemplateDataMap ? [data: TemplateDataMap[T]] : [data?: TemplateData]
+  ): string {
+    return this._now(name, () => this._compiledOf(name), (data ?? {}) as TemplateData);
+  }
+
+  /**
    * Renders a template given as text (stored elsewhere, e.g. in a database), never cached.
    * @throws {DeveloperError} `leyyo.template.invalid-template`.
    * @throws {TemplateRenderError} When rendering fails with this data.
@@ -173,22 +186,27 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
     compiledOf: () => CompiledTemplate,
     data: TemplateData,
   ): Promise<string> {
-    let compiled: CompiledTemplate;
     try {
-      compiled = compiledOf();
+      return Promise.resolve(this._now(name, compiledOf, data));
     } catch (e) {
       return Promise.reject(
         e instanceof Error ? e : new TemplateRenderError({ engine: this.name, template: name }),
       );
     }
+  }
+
+  /**
+   * Compiles (or takes) a template and renders it at once: a mistake of the template is thrown as
+   * it is, one of the data as `TemplateRenderError`.
+   */
+  private _now(name: string, compiledOf: () => CompiledTemplate, data: TemplateData): string {
+    const compiled = compiledOf();
     try {
-      return Promise.resolve(compiled(data, templateHelpers));
+      return compiled(data, templateHelpers);
     } catch (e) {
-      return Promise.reject(
-        e instanceof DeveloperError
-          ? e
-          : TemplateRenderError.from(e, { engine: this.name, template: name }),
-      );
+      throw e instanceof DeveloperError
+        ? e
+        : TemplateRenderError.from(e, { engine: this.name, template: name });
     }
   }
 
