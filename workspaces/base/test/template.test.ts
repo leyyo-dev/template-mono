@@ -14,6 +14,7 @@ import {
   provider,
   Secret,
   defineAslRules,
+  languagePolicy,
   systemInfo,
 } from '@leyyo/core';
 import { texts } from '@leyyo/common-i18n';
@@ -25,6 +26,7 @@ afterEach(() => {
   provider.$testForgetPending();
   packageAssets.$testReset();
   templateHelpers.$testReset();
+  languagePolicy.$testReset();
 });
 
 /** An application folder with the files under `assets`. */
@@ -124,8 +126,14 @@ describe('[2.2] helpers', () => {
     const engine = TemplateMemory.create()
       .templates({ l: '{{context language}}/{{context locale}}' })
       .attach();
+    // A locale package puts a policy that accepts full locales; this one takes any tag as it is.
+    languagePolicy.use({
+      accept: (tag) => tag,
+      negotiate: (header) => header,
+      languageOf: (tag) => tag.split('-')[0] ?? tag,
+    });
     await asl.run('app', async () => {
-      callLanguage.setLocale('pt-BR-x-legal');
+      callLanguage.set('pt-BR-x-legal');
       expect(templateHelpers.number(1234.5)).toBe('1.234,5');
       expect(templateHelpers.date('2026-11-13T10:00:00Z')).toBe('13 de nov. de 2026');
       expect(await engine.render('l')).toBe('pt/pt-BR-x-legal');
