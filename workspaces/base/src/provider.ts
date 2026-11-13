@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DeveloperError, packageAssets, provider, Provider, ProviderSetup } from '@leyyo/core';
-import { TemplateRenderError } from './errors.ts';
+import { TemplateRenderError } from './template-render.error.ts';
 import { templateHelpers, templateRun, type TemplateHelpers } from './template-helpers.ts';
 
 /** How the values of the data are escaped in a rendered text. */

@@ -1,6 +1,6 @@
 import './guard.ts';
 
-export { TemplateRenderError } from './errors.ts';
+export { TemplateRenderError } from './template-render.error.ts';
 export {
   TemplateProvider,
   TemplateSetup,
