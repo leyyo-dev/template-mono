@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/template",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "description": "The template area of Leyyo and its engines as providers: pages, email bodies, messages and generated files from templates",
   "keywords": [
     "leyyo",
@@ -66,7 +66,7 @@
   },
   "devDependencies": {
     "@leyyo/common-i18n": "^4.1.220",
-    "@leyyo/core": "^4.1.220"
+    "@leyyo/core": "^4.1.221"
   },
   "leyyo": {
     "cli": {

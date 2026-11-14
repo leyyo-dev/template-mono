@@ -11,6 +11,7 @@ import {
   packageGuard,
   provider,
 } from '@leyyo/core';
+import { testTool } from '@leyyo/core/testing';
 import { texts } from '@leyyo/common-i18n';
 import { templateHelpers, TemplateRenderError } from '@leyyo/template';
 import { MUSTACHE_HELPER_NAMES, Mustache, TemplateMustache } from '@leyyo/template-mustache';
@@ -225,12 +226,7 @@ describe('[1.8] partials', () => {
       'templates/shell.mustache': '[{{> page}}]',
     });
     const engine = TemplateMustache.create().attach();
-    let caught: unknown;
-    try {
-      engine.renderSync('shell');
-    } catch (e) {
-      caught = e;
-    }
+    const caught = testTool.errorOf(() => engine.renderSync('shell'));
     expect(caught).toBeInstanceOf(TemplateRenderError);
     expect(caught).not.toBeInstanceOf(DeveloperError);
     expect((caught as TemplateRenderError).params).toMatchObject({

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { packageAssets, provider } from '@leyyo/core';
+import { testTool } from '@leyyo/core/testing';
 import { templateCli, type TemplateCliRequest } from '@leyyo/template';
 import { TemplateMemory } from '@leyyo/template/testing';
 import { folderWith } from './support.ts';
@@ -28,11 +29,6 @@ function projectWith(
 const request = (...args: string[]): TemplateCliRequest => ({ command: 'template', args });
 const memory = (): Promise<Readonly<Record<string, unknown>>> =>
   Promise.resolve({ TemplateMemory });
-const codeOf = async (work: Promise<unknown>): Promise<string | undefined> =>
-  work.then(
-    () => undefined,
-    (e: unknown) => (e as { code?: string }).code,
-  );
 
 describe('[3.1] preview', () => {
   it('[3.1.1] renders a template of src/assets with the data file, in the language given', async () => {
@@ -54,17 +50,17 @@ describe('[3.1] preview', () => {
   it('[3.1.2] wrong words, no engine or several engines are developer errors', async () => {
     const none = projectWith([], {});
     const two = projectWith(['@leyyo/template-mustache', '@leyyo/template-nunjucks'], {});
-    expect(await codeOf(templateCli.engineOf(request('show', 'x'), none, memory))).toBe(
-      'leyyo.template.cli.invalid-args',
-    );
-    expect(await codeOf(templateCli.engineOf(request('preview', 'x'), none, memory))).toBe(
-      'leyyo.template.cli.no-engine',
-    );
-    expect(await codeOf(templateCli.engineOf(request('preview', 'x'), two, memory))).toBe(
-      'leyyo.template.cli.which-engine',
-    );
+    expect(
+      await testTool.rejectionCodeOf(templateCli.engineOf(request('show', 'x'), none, memory)),
+    ).toBe('leyyo.template.cli.invalid-args');
+    expect(
+      await testTool.rejectionCodeOf(templateCli.engineOf(request('preview', 'x'), none, memory)),
+    ).toBe('leyyo.template.cli.no-engine');
+    expect(
+      await testTool.rejectionCodeOf(templateCli.engineOf(request('preview', 'x'), two, memory)),
+    ).toBe('leyyo.template.cli.which-engine');
     const pug = request('preview', 'x', '--engine', 'pug');
-    expect(await codeOf(templateCli.engineOf(pug, two, memory))).toBe(
+    expect(await testTool.rejectionCodeOf(templateCli.engineOf(pug, two, memory))).toBe(
       'leyyo.template.cli.no-engine',
     );
     expect(() => templateCli.request()).toThrow(

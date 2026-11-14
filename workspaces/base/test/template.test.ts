@@ -16,6 +16,7 @@ import {
   languagePolicy,
   systemInfo,
 } from '@leyyo/core';
+import { testTool } from '@leyyo/core/testing';
 import { texts } from '@leyyo/common-i18n';
 import { templateHelpers, TemplateRenderError } from '@leyyo/template';
 import { TemplateMemory } from '@leyyo/template/testing';
@@ -59,13 +60,12 @@ describe('[2.1] rendering', () => {
   it('[2.1.3] a wrong name, a missing template or a wrong option is a developer error', async () => {
     appWith({});
     const engine = TemplateMemory.create().attach();
-    const codeOf = async (work: () => Promise<unknown>): Promise<string | undefined> =>
-      work().then(
-        () => undefined,
-        (e: unknown) => (e instanceof DeveloperError ? e.code : String(e)),
-      );
-    expect(await codeOf(() => engine.render('Order_Detail'))).toBe('leyyo.template.invalid-name');
-    expect(await codeOf(() => engine.render('missing'))).toBe('leyyo.template.not-found');
+    expect(await testTool.rejectionCodeOf(() => engine.render('Order_Detail'))).toBe(
+      'leyyo.template.invalid-name',
+    );
+    expect(await testTool.rejectionCodeOf(() => engine.render('missing'))).toBe(
+      'leyyo.template.not-found',
+    );
     expect(() => TemplateMemory.create('bad').template({ extension: 'html' }).attach()).toThrow(
       DeveloperError,
     );
@@ -151,24 +151,22 @@ describe('[2.3] config', () => {
 
   it('[2.3.1] a value of the config that is not secret; a secret one never', async () => {
     expect(ShopConfig.name).toBe('ShopConfig');
-    config.load({ sources: [{ name: 'test', keys: () => [], get: () => undefined }] });
+    config.load({ sources: [testTool.source()] });
     expect(templateHelpers.config('acme.shop.ShopConfig:supportEmail')).toBe('help@acme.test');
     expect(templateHelpers.config('acme.shop.ShopConfig:languages')).toBe('["en","tr"]');
     const engine = TemplateMemory.create()
       .templates({ footer: 'Write to {{config acme.shop.ShopConfig:supportEmail}}' })
       .attach();
     expect(await engine.render('footer')).toBe('Write to help@acme.test');
-    const codeOf = (ref: string): string | undefined => {
-      try {
-        templateHelpers.config(ref);
-      } catch (e) {
-        return e instanceof DeveloperError ? e.code : String(e);
-      }
-      return undefined;
-    };
-    expect(codeOf('acme.shop.ShopConfig:apiKey')).toBe('leyyo.template.secret-config');
-    expect(codeOf('acme.shop.ShopConfig:missing')).toBe('leyyo.template.invalid-config');
-    expect(codeOf('no-reference')).toBe('leyyo.template.invalid-config');
+    expect(testTool.codeOf(() => templateHelpers.config('acme.shop.ShopConfig:apiKey'))).toBe(
+      'leyyo.template.secret-config',
+    );
+    expect(testTool.codeOf(() => templateHelpers.config('acme.shop.ShopConfig:missing'))).toBe(
+      'leyyo.template.invalid-config',
+    );
+    expect(testTool.codeOf(() => templateHelpers.config('no-reference'))).toBe(
+      'leyyo.template.invalid-config',
+    );
   });
 });
 
@@ -289,12 +287,7 @@ describe('[2.7] user', () => {
     asl.run('http', () => {
       asl.set(AUTH_CLAIMS, { name: 'Ada', display_name: 'Countess' });
       expect(templateHelpers.user('name')).toBe('Countess');
-      let thrown: unknown;
-      try {
-        templateHelpers.user('email');
-      } catch (e) {
-        thrown = e;
-      }
+      const thrown = testTool.errorOf(() => templateHelpers.user('email'));
       expect(thrown).toBeInstanceOf(DeveloperError);
       expect(thrown).toMatchObject({ code: 'leyyo.template.invalid-user' });
       expect(JSON.stringify((thrown as DeveloperError).params)).not.toContain('Countess');

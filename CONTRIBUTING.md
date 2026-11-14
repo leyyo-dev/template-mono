@@ -23,11 +23,12 @@ package's `src/fqn.ts` (`FQN.of('X')`, prefix `leyyo.template`), made with `leyy
 
 - Vitest; tests live in each package's `test/` folder as `*.test.ts`, with hierarchical ids
   (`[1.1.2] ...`).
+- Shared helpers come from `@leyyo/core/testing` (`testTool`: config sources, `errorOf`, `codeOf`,
+  `rejectionCodeOf`, ...); never copy them into a test file. A temporary folder is made with
+  `folderWith` of `test/support.ts` (`@leyyo/test` depends on this repository, so its
+  `tempFolder` is not used here).
 - Test runs are quiet: test workers write nothing to stdout (`vitest.setup.ts`).
 
 ## Before committing
 
-`npm run check` must pass. Every commit raises the version, the same in every workspace:
-`leyyo commit "<message>"` raises the build number when needed (`leyyo bump minor` and the like
-for a bigger step). The pre-commit hook (`leyyo guard`) refuses a commit whose version is not
-greater than the one in `HEAD`.
+`npm run check` must pass. Packages version on their own: every commit raises the version of each package it changes and leaves the others as they are. Stage the files (`git add`), then `leyyo commit "<message>"` raises the build number of the changed packages when needed (`leyyo bump minor -w <workspace>` and the like for a bigger step). The pre-commit hook (`leyyo guard`) refuses a commit that leaves a changed package at its version in `HEAD` or moves the version of a package that did not change.
