@@ -22,6 +22,15 @@
 <!-- banner:end -->
 <!-- prettier-ignore-end -->
 
+🟩 leyyo
+🟩 template
+🟩 mustache
+
+🟦 typescript
+
+🟥 x-be-component
+🟥 x-mr-child
+
 # @leyyo/template-mustache
 
 The Mustache engine of the Leyyo template area

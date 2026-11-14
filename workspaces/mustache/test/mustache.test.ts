@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import {
   asl,
   AUTH_CLAIMS,
@@ -19,11 +19,15 @@ afterEach(() => {
   provider.$testClear('template');
   provider.$testForgetPending();
   packageAssets.$testReset();
+  templateHelpers.$testReset();
 });
 
-/** An application folder with the files under `assets`. */
+/** An application folder with the files under `assets`, removed after the test. */
 function appWith(files: Readonly<Record<string, string>>): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'leyyo-mustache-'));
+  onTestFinished(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     fs.writeFileSync(path.join(dir, file), text);
@@ -179,5 +183,74 @@ describe('[1.7] added helpers', () => {
       await engine.renderText('{{#shout}}{{name}}{{/shout}}', { name: 'ada', shout: 'data' }),
     ).toBe('ADA&lt;!&gt;');
     templateHelpers.$testReset();
+  });
+});
+
+describe('[1.8] partials', () => {
+  it('[1.8.1] a partial named outside the templates folder is refused, never read', async () => {
+    const dir = appWith({ 'templates/page.mustache': 'page', 'secret.mustache': 'SECRET' });
+    const engine = TemplateMustache.create().attach();
+    for (const name of ['../secret', '../../secret', path.join(dir, 'secret'), '..\\secret']) {
+      await expect(engine.renderText(`a{{> ${name}}}b`)).rejects.toMatchObject({
+        code: 'leyyo.template.invalid-name',
+      });
+    }
+    fs.writeFileSync(path.join(dir, 'templates/outer.mustache'), '{{> ../secret}}');
+    await expect(engine.render('outer')).rejects.toMatchObject({
+      code: 'leyyo.template.invalid-name',
+    });
+  });
+
+  it('[1.8.2] a missing partial fails like a missing template, never renders empty', async () => {
+    appWith({ 'templates/page.mustache': 'a{{> nowhere}}b' });
+    const engine = TemplateMustache.create().attach();
+    await expect(engine.render('page')).rejects.toMatchObject({
+      code: 'leyyo.template.not-found',
+    });
+    await expect(engine.renderText('{{> nowhere}}')).rejects.toThrow(DeveloperError);
+  });
+});
+
+describe('[1.9] texts are never templates', () => {
+  it('[1.9.1] Mustache tags in a text are written as text, escaped; placeholders filled once', async () => {
+    appWith({
+      'i18n/en.json': JSON.stringify({
+        'acme.orders.Order': {
+          raw: 'Hi {{#open}}{{/close}} {{ name }}',
+          triple: 'Hi {{{name}}}',
+        },
+      }),
+    });
+    texts.load();
+    const engine = TemplateMustache.create().attach();
+    expect(
+      await engine.renderText('{{#t}}acme.orders.Order:raw{{/t}}', { name: '{{x}}<b>', x: 'no' }),
+    ).toBe('Hi {{#open}}{{&#x2F;close}} {{x}}&lt;b&gt;');
+    expect(await engine.renderText('{{#t}}acme.orders.Order:triple{{/t}}', { name: '<b>' })).toBe(
+      'Hi {&lt;b&gt;}',
+    );
+  });
+});
+
+describe('[1.10] helper arguments', () => {
+  it('[1.10.1] the helper gets the values as they are; its answer is escaped once', async () => {
+    templateHelpers.$testReset();
+    templateHelpers.extend('upper', (argument) => argument.toUpperCase());
+    const engine = TemplateMustache.create().attach();
+    expect(await engine.renderText('{{#upper}}{{at}}{{/upper}}', { at: 'a/b&c' })).toBe(
+      'A&#x2F;B&amp;C',
+    );
+    expect(await engine.renderText('{{#date}}{{at}}{{/date}}', { at: '2026/11/13' })).toBe(
+      'Nov 13, 2026',
+    );
+  });
+});
+
+describe('[1.11] helper names', () => {
+  it('[1.11.1] the names in the view are those of templateHelpers but text, written as t', () => {
+    expect(MUSTACHE_HELPER_NAMES).toEqual(templateHelpers.names.filter((n) => n !== 'text'));
+    expect([...MUSTACHE_HELPER_NAMES].sort()).toEqual(
+      ['t', 'date', 'ago', 'number', 'money', 'config', 'context', 'app', 'user'].sort(),
+    );
   });
 });

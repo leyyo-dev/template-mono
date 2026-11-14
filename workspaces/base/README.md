@@ -14,6 +14,17 @@
 <!-- banner:end -->
 <!-- prettier-ignore-end -->
 
+🟩 leyyo
+🟩 template
+🟩 mustache
+🟩 html
+🟩 email
+
+🟦 typescript
+
+🟥 x-be-component
+🟥 x-mr-child
+
 # @leyyo/template
 
 The template area of Leyyo and its engines as providers: pages, email bodies, messages and generated files from templates
@@ -28,6 +39,12 @@ every engine gives in its own syntax (Mustache: `{{#t}}root:key{{/t}}`): `t`, `d
 full tag a locale package such as `@leyyo/i18n-locale` set (`pt-BR`; `Intl` ignores a private-use
 part such as `-x-legal`), else the language. Their names are taken
 in the view, so the data never names a root key so.
+
+- A text of `t` is plain text: its `{{name}}` placeholders are filled once from the data where it
+  stands and the whole text is escaped once; it is never rendered as a template.
+- The values inside a helper section reach the helper as they are; its answer is escaped once.
+- A partial (`{{> header}}`) is a template file like any other: a kebab-case name, never `..` or an
+  absolute path; a missing or refused one fails like a missing template.
 
 - `{{#context}}leyyo.caller.Csrf.token{{/context}}` writes the CSRF token of
   `@leyyo/caller-csrf` into a form (`<input type="hidden" name="_csrf" value="...">`); the
@@ -49,3 +66,8 @@ the name is kebab-case or camelCase (`leyyo.template.invalid-helper`), never a b
 (`templateHelpers.names`) nor one already added (`leyyo.template.duplicate-helper`), and no helper
 comes after a template has rendered (`leyyo.template.late-helper`, `templateHelpers.hasRendered`).
 An engine reads the added helpers from `helpers.extras` when it renders.
+A helper that reads a value writes it with `templateHelpers.write(value)` (strings as they are,
+objects as JSON, nothing for `null` and `undefined`), so every helper and engine writes values
+alike. Engines escape through `escapeValue(text)` of `TemplateProvider`, the escaping of Mustache
+(`&`, `<`, `>`, quotes, `/`, `` ` ``, `=`), so the memory engine of the tests writes the same text.
+`TemplateEscapeItems` lists the escapes (`html`, `none`).

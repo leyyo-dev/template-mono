@@ -1,11 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DeveloperError, packageAssets, provider, Provider, ProviderSetup } from '@leyyo/core';
+import { TemplateEscapeItems, type TemplateEscape } from './template-escape.ts';
 import { TemplateRenderError } from './template-render.error.ts';
 import { templateHelpers, templateRun, type TemplateHelpers } from './template-helpers.ts';
-
-/** How the values of the data are escaped in a rendered text. */
-export type TemplateEscape = 'html' | 'none';
 
 /** Leyyo options of every template engine (`.template(...)`). */
 export interface TemplateOptions {
@@ -59,6 +57,19 @@ export interface TemplateDataMap {}
 /** A template an engine compiled: renders data, with the helpers of Leyyo, to a text. */
 export type CompiledTemplate = (data: TemplateData, helpers: TemplateHelpers) => string;
 
+/** The characters HTML escaping replaces, and their entities. */
+const HTML_UNSAFE = /[&<>"'`=/]/g;
+const HTML_ESCAPES: Readonly<Record<string, string>> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+  '/': '&#x2F;',
+  '`': '&#x60;',
+  '=': '&#x3D;',
+};
+
 /** A name of a template: kebab-case segments, `/` between folders (`emails/welcome`). */
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/;
 
@@ -98,7 +109,10 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
     super(tech, name);
     const escape = options.escape ?? 'html';
     const ext = options.extension ?? extension;
-    if (!(['html', 'none'] as readonly string[]).includes(escape) || !/^\.[a-z0-9]+$/.test(ext)) {
+    if (
+      !(TemplateEscapeItems as readonly string[]).includes(escape) ||
+      !/^\.[a-z0-9]+$/.test(ext)
+    ) {
       throw new DeveloperError(
         'leyyo.template.invalid-options',
         `A template engine escapes html or none and has an extension such as .mustache`,
@@ -143,12 +157,23 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
   }
 
   /**
-   * Renders a template given as text (stored elsewhere, e.g. in a database), never cached.
-   * @throws {DeveloperError} `leyyo.template.invalid-template`.
+   * Renders a template given as text (stored elsewhere, e.g. in a database), never cached; its
+   * partials are files of the assets, read as `render` reads a template.
+   * @throws {DeveloperError} `leyyo.template.invalid-template`, and `leyyo.template.invalid-name`
+   * or `leyyo.template.not-found` for a partial.
    * @throws {TemplateRenderError} When rendering fails with this data.
    */
   renderText(source: string, data: TemplateData = {}): Promise<string> {
     return this._run('(text)', () => this.compile(source, '(text)'), data);
+  }
+
+  /**
+   * A value's text as the engine writes it: HTML-escaped (`&`, `<`, `>`, quotes, `/`, `` ` ``
+   * and `=`, as Mustache escapes them), or as it is with `escape: 'none'`. Engines escape through
+   * it, so every engine writes the same text.
+   */
+  protected escapeValue(text: string): string {
+    return this.escape === 'none' ? text : text.replace(HTML_UNSAFE, (c) => HTML_ESCAPES[c] ?? c);
   }
 
   /** Forgets the compiled templates, so the next render reads the files again. */
@@ -158,7 +183,7 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
 
   /**
    * The text of a template file by its name, in layers (the application's over the packages');
-   * `undefined` when none has it. Engines read their partials through it.
+   * `undefined` when none has it.
    */
   protected sourceOf(name: string): string | undefined {
     const file = `${name}${this.extension}`;
@@ -169,6 +194,17 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
       }
     }
     return undefined;
+  }
+
+  /**
+   * The text of a partial (`{{> header}}`) by its name, read like a template: a name of
+   * kebab-case segments (never `..`, an absolute path or a backslash), a file of the templates
+   * folder. Engines read their partials only through it.
+   * @throws {DeveloperError} `leyyo.template.invalid-name`, `leyyo.template.not-found`.
+   */
+  protected partialOf(name: string): string {
+    this._checkName(name);
+    return this._sourceOrThrow(name);
   }
 
   /**
@@ -186,13 +222,7 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
     compiledOf: () => CompiledTemplate,
     data: TemplateData,
   ): Promise<string> {
-    try {
-      return Promise.resolve(this._now(name, compiledOf, data));
-    } catch (e) {
-      return Promise.reject(
-        e instanceof Error ? e : new TemplateRenderError({ engine: this.name, template: name }),
-      );
-    }
+    return Promise.try(() => this._now(name, compiledOf, data));
   }
 
   /**
@@ -212,6 +242,20 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
   }
 
   private _compiledOf(name: string): CompiledTemplate {
+    this._checkName(name);
+    const known = this._compiled.get(name);
+    if (known !== undefined) {
+      return known;
+    }
+    const compiled = this.compile(this._sourceOrThrow(name), name);
+    if (this.isCached) {
+      this._compiled.set(name, compiled);
+    }
+    return compiled;
+  }
+
+  /** Refuses a name that is not kebab-case segments joined with `/`, so it never leaves the folder. */
+  private _checkName(name: string): void {
     if (!NAME.test(name)) {
       throw new DeveloperError(
         'leyyo.template.invalid-name',
@@ -223,10 +267,9 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
         },
       );
     }
-    const known = this._compiled.get(name);
-    if (known !== undefined) {
-      return known;
-    }
+  }
+
+  private _sourceOrThrow(name: string): string {
     const source = this.sourceOf(name);
     if (source === undefined) {
       throw new DeveloperError('leyyo.template.not-found', `No template ${name}${this.extension}`, {
@@ -237,11 +280,7 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
         fix: `Write src/assets/templates/${name}${this.extension} and build, or render another name.`,
       });
     }
-    const compiled = this.compile(source, name);
-    if (this.isCached) {
-      this._compiled.set(name, compiled);
-    }
-    return compiled;
+    return source;
   }
 }
 

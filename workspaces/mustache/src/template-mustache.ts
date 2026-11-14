@@ -1,8 +1,10 @@
-import { DeveloperError, type ProviderFactory } from '@leyyo/core';
+import { DeveloperError, formatErrorText, type ProviderFactory } from '@leyyo/core';
 import {
+  templateHelpers,
   TemplateProvider,
   TemplateSetup,
   type CompiledTemplate,
+  type TemplateHelpers,
   type TemplateSetupOptions,
 } from '@leyyo/template';
 import Mustache from 'mustache';
@@ -17,40 +19,28 @@ export type TemplateMustacheOptions = TemplateSetupOptions;
 export class TemplateMustacheSetup extends TemplateSetup<TemplateMustache> {}
 
 /**
- * The names the built-in helpers of Leyyo take in the view of a template, over the data's own;
- * the helpers of `templateHelpers.extend` take theirs too.
+ * The names the built-in helpers of Leyyo take in the view of a template, over the data's own:
+ * those of `templateHelpers.names` but `text`, which Mustache writes as `t`. The helpers of
+ * `templateHelpers.extend` take theirs too.
  */
-export const MUSTACHE_HELPER_NAMES: readonly string[] = [
-  't',
-  'date',
-  'ago',
-  'number',
-  'money',
-  'config',
-  'context',
-  'app',
-  'user',
-];
+export const MUSTACHE_HELPER_NAMES: readonly string[] = templateHelpers.names.filter(
+  (name) => name !== 'text',
+);
 
-const ESCAPES: Readonly<Record<string, string>> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-  '/': '&#x2F;',
-  '`': '&#x60;',
-  '=': '&#x3D;',
-};
+/** A placeholder of a text, as the core fills it: `{{name}}`, `{{ order.total }}`. */
+const PLACEHOLDER = /\{\{\s*([\w$.]+)\s*\}\}/g;
 
 /**
  * The Mustache engine of the template area, on `mustache`: logic-less templates, the format of
  * the texts of leyyo/i18n-mono. `TemplateMustache.create().attach()`; templates are
- * `src/assets/templates/<name>.mustache`, partials (`{{> header}}`) found the same way.
+ * `src/assets/templates/<name>.mustache`, partials (`{{> header}}`) found the same way (a kebab-case
+ * name, never `..` or an absolute path; a missing one fails like a missing template).
  * `{{value}}` is escaped as HTML (unless `.template({ escape: 'none' })`), `{{{value}}}` written
  * as it is. The helpers of Leyyo are sections:
  * - `{{#t}}acme.orders.Order:status{{/t}}`: a text in the caller's language (`root:key`); its
- *   placeholders (`Hello {{name}}`) are filled from the data where the section stands;
+ *   placeholders (`Hello {{name}}`) are filled once from the data where the section stands; the
+ *   text is plain text, never rendered as Mustache (`{{#x}}` stays as written, no value is
+ *   written unescaped);
  * - `{{#date}}{{order.createdAt}}{{/date}}`: a date in the caller's language;
  * - `{{#ago}}{{order.createdAt}}{{/ago}}`: how long ago, from the moment of rendering (not for
  *   texts read later, such as emails);
@@ -64,7 +54,8 @@ const ESCAPES: Readonly<Record<string, string>> = {
  * - `{{#name}}argument{{/name}}`: a helper a package added with `templateHelpers.extend`
  *   (`{{#source}}tenant:name{{/source}}` of `@leyyo/template-sources`).
  *
- * Their output is escaped like a value. `t`, `date`, `ago`, `number`, `money`, `config`, `context`, `app`, `user` and the added helpers are taken by
+ * The values inside a helper section reach the helper as they are; its output is escaped once,
+ * like a value. `t`, `date`, `ago`, `number`, `money`, `config`, `context`, `app`, `user` and the added helpers are taken by
  * the helpers in the view; data never names a root key so.
  */
 export class TemplateMustache extends TemplateProvider<typeof Mustache> {
@@ -93,23 +84,43 @@ export class TemplateMustache extends TemplateProvider<typeof Mustache> {
         fix: `Fix the template ${name}${this.extension}: close every {{#section}} with {{/section}}.`,
       });
     }
-    const escape =
-      this.escape === 'none'
-        ? (text: string): string => text
-        : (text: unknown): string => String(text).replace(/[&<>"'`=/]/g, (c) => ESCAPES[c] ?? c);
     return (data, helpers) => {
+      // Inside a helper section the values are written as they are, so the helper parses them
+      // (2026/11, not 2026&#x2F;11); its answer is escaped once, where the section stands.
+      let rawDepth = 0;
+      const escape =
+        this.escape === 'none'
+          ? (text: unknown): string => String(text)
+          : (text: unknown): string =>
+              rawDepth > 0 ? String(text) : this.escapeValue(String(text));
+      const raw = (render: (template: string) => string, text: string): string => {
+        rawDepth++;
+        try {
+          return render(text);
+        } finally {
+          rawDepth--;
+        }
+      };
       // A helper section renders its body first, so it may hold values: {{#date}}{{at}}{{/date}}.
       const section =
         (apply: (text: string) => string) =>
         () =>
         (text: string, render: (template: string) => string): string =>
-          escape(apply(render(text).trim()));
+          escape(apply(raw(render, text).trim()));
       const view = {
         ...data,
-        // A text may hold placeholders of its own ("Hello {{name}}"): they are filled from the data
-        // where the section stands, the values escaped like any other, the text's own words too.
-        t: () => (text: string, render: (template: string) => string) =>
-          render(escape(helpers.text(render(text).trim()))),
+        // A text is plain text, never Mustache: its placeholders ("Hello {{name}}") are filled in
+        // one pass from the data where the section stands, then the whole text escaped once.
+        t: () => (text: string, render: (template: string) => string) => {
+          const found = helpers.text(raw(render, text).trim());
+          const params: Record<string, unknown> = {};
+          for (const [, key] of found.matchAll(PLACEHOLDER)) {
+            if (key !== undefined && !this._isHelper(key, helpers)) {
+              params[key] = raw(render, `{{{${key}}}}`);
+            }
+          }
+          return escape(formatErrorText(found, params));
+        },
         date: section((value) => helpers.date(value)),
         ago: section((value) => helpers.ago(value)),
         number: section((value) => helpers.number(value)),
@@ -125,9 +136,13 @@ export class TemplateMustache extends TemplateProvider<typeof Mustache> {
         // The helpers packages added (templateHelpers.extend), as sections like the built-in ones.
         ...Object.fromEntries([...helpers.extras].map(([n, f]) => [n, section(f)])),
       };
-      return Mustache.render(source, view, (partial) => this.sourceOf(partial) ?? '', {
-        escape,
-      });
+      return Mustache.render(source, view, (partial) => this.partialOf(partial), { escape });
     };
+  }
+
+  /** Whether a placeholder of a text names a helper (`date`, `t.x`): such a one is left as it is. */
+  private _isHelper(key: string, helpers: TemplateHelpers): boolean {
+    const root = key.split('.')[0] ?? key;
+    return MUSTACHE_HELPER_NAMES.includes(root) || helpers.extras.has(root);
   }
 }

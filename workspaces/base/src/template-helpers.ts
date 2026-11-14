@@ -116,6 +116,12 @@ export interface TemplateHelpers {
   /** Whether a template has rendered; helpers and what they read are set up before. */
   readonly hasRendered: boolean;
   /**
+   * A value as the text a template writes: a string as it is, numbers, booleans and bigints as
+   * text, other objects as JSON, `null`, `undefined`, functions and symbols as an empty text.
+   * Engines and helpers of packages write values through it, so they write them alike.
+   */
+  write(value: unknown): string;
+  /**
    * Forgets the values of `setApp` and the claims of `setUserNameClaims`, and takes extensions
    * again as before the first render; the helpers of `extend` stay (packages add them on import,
    * once per process). Only for tests.
@@ -289,7 +295,7 @@ class TemplateHelpersImpl implements TemplateHelpers {
         },
       );
     }
-    return this._write((config.get(cls) as Record<string, unknown>)[field]);
+    return this.write((config.get(cls) as Record<string, unknown>)[field]);
   }
 
   context(reference: string): string {
@@ -315,7 +321,7 @@ class TemplateHelpersImpl implements TemplateHelpers {
         },
       );
     }
-    return this._write(asl.isActive ? (asl.find(field.token) ?? field.rule.default) : undefined);
+    return this.write(asl.isActive ? (asl.find(field.token) ?? field.rule.default) : undefined);
   }
 
   user(field: string): string {
@@ -364,7 +370,7 @@ class TemplateHelpersImpl implements TemplateHelpers {
     const name = field.trim();
     const own = this._app.get(name);
     if (own !== undefined) {
-      return this._write(own);
+      return this.write(own);
     }
     if (!(APP_FIELDS as readonly string[]).includes(name)) {
       throw new DeveloperError(
@@ -378,7 +384,7 @@ class TemplateHelpersImpl implements TemplateHelpers {
         },
       );
     }
-    return this._write(systemInfo[name as (typeof APP_FIELDS)[number]]);
+    return this.write(systemInfo[name as (typeof APP_FIELDS)[number]]);
   }
 
   setApp(values: Readonly<Record<string, string | number | boolean>>): void {
@@ -440,8 +446,7 @@ class TemplateHelpersImpl implements TemplateHelpers {
       : String(value);
   }
 
-  /** A value as text: JSON for objects, empty for none. */
-  private _write(value: unknown): string {
+  write(value: unknown): string {
     switch (typeof value) {
       case 'string':
         return value;

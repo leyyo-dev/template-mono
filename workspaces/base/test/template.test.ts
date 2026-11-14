@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -20,6 +19,7 @@ import {
 import { texts } from '@leyyo/common-i18n';
 import { templateHelpers, TemplateRenderError } from '@leyyo/template';
 import { TemplateMemory } from '@leyyo/template/testing';
+import { folderWith } from './support.ts';
 
 afterEach(() => {
   provider.$testClear('template');
@@ -29,13 +29,9 @@ afterEach(() => {
   languagePolicy.$testReset();
 });
 
-/** An application folder with the files under `assets`. */
+/** An application folder with the files under `assets`, removed after the test. */
 function appWith(files: Readonly<Record<string, string>>): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'leyyo-template-'));
-  for (const [file, text] of Object.entries(files)) {
-    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-    fs.writeFileSync(path.join(dir, file), text);
-  }
+  const dir = folderWith('leyyo-template-', files);
   packageAssets.useAppDir(dir);
   return dir;
 }
@@ -349,5 +345,26 @@ describe('[2.8] added helpers', () => {
     expect(templateHelpers.hasRendered).toBe(false);
     templateHelpers.extend('late', (a) => a);
     expect(templateHelpers.extras.has('late')).toBe(true);
+  });
+});
+
+describe('[2.9] writing values', () => {
+  it('[2.9.1] templateHelpers.write writes every kind of value as the engines do', () => {
+    expect(templateHelpers.write('a')).toBe('a');
+    expect(templateHelpers.write(2)).toBe('2');
+    expect(templateHelpers.write(false)).toBe('false');
+    expect(templateHelpers.write(3n)).toBe('3');
+    expect(templateHelpers.write({ a: 1 })).toBe('{"a":1}');
+    expect(templateHelpers.write(null)).toBe('');
+    expect(templateHelpers.write(undefined)).toBe('');
+    expect(templateHelpers.write(() => 1)).toBe('');
+  });
+
+  it('[2.9.2] the memory engine escapes like Mustache: quotes, slash, backtick and equals too', async () => {
+    const engine = TemplateMemory.create().templates({ page: '{{v}}|{{{v}}}' }).attach();
+    expect(await engine.render('page', { v: `<a href="x/y" k='1'>\`=&` })).toBe(
+      '&lt;a href&#x3D;&quot;x&#x2F;y&quot; k&#x3D;&#39;1&#39;&gt;&#x60;&#x3D;&amp;|' +
+        `<a href="x/y" k='1'>\`=&`,
+    );
   });
 });

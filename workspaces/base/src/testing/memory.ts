@@ -29,14 +29,6 @@ export interface RenderedTemplate {
   readonly text: string;
 }
 
-const ESCAPES: Readonly<Record<string, string>> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-
 /**
  * A template engine in memory for tests (`prv.6.8`): templates given in code
  * (`.templates({ 'order-detail': '<h1>{{order.title}}</h1>' })`) or files of the assets, with a
@@ -92,18 +84,10 @@ export class TemplateMemory extends TemplateProvider<undefined> {
         ) => {
           if (helper !== undefined && ref !== undefined) {
             const apply = this._helperOf(helper, helpers);
-            return apply === undefined ? all : this._escape(apply(ref));
+            return apply === undefined ? all : this.escapeValue(apply(ref));
           }
-          const value = this._valueAt(data, raw ?? escaped ?? '');
-          const written =
-            typeof value === 'object'
-              ? value === null
-                ? ''
-                : JSON.stringify(value)
-              : typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
-                ? String(value)
-                : '';
-          return raw === undefined ? this._escape(written) : written;
+          const written = helpers.write(this._valueAt(data, raw ?? escaped ?? ''));
+          return raw === undefined ? this.escapeValue(written) : written;
         },
       );
       this.rendered.push({ template: name, data, text });
@@ -138,9 +122,5 @@ export class TemplateMemory extends TemplateProvider<undefined> {
       value = (value as Record<string, unknown>)[part];
     }
     return value;
-  }
-
-  private _escape(text: string): string {
-    return this.escape === 'none' ? text : text.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/template-mustache",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "description": "The Mustache engine of the Leyyo template area",
   "keywords": [
     "leyyo",
@@ -54,13 +54,12 @@
     "x:type": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@leyyo/core": "^4.1.218",
-    "@leyyo/common-i18n": "^4.1.218",
+    "@leyyo/core": "^4.1.220",
     "@leyyo/template": "*"
   },
   "devDependencies": {
-    "@leyyo/core": "^4.1.218",
-    "@leyyo/common-i18n": "^4.1.218",
+    "@leyyo/core": "^4.1.220",
+    "@leyyo/common-i18n": "^4.1.220",
     "@leyyo/template": "*",
     "@types/mustache": "^4.2.6"
   },

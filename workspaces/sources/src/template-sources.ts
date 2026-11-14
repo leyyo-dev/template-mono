@@ -142,29 +142,11 @@ class TemplateSourcesImpl implements TemplateSources {
         },
       );
     }
-    return this._write(value);
+    return templateHelpers.write(value);
   }
 
   $testReset(): void {
     this._sources.clear();
-  }
-
-  /** A value as text: JSON for objects, empty for none. */
-  private _write(value: unknown): string {
-    switch (typeof value) {
-      case 'string':
-        return value;
-      case 'number':
-      case 'boolean':
-      case 'bigint':
-        return String(value);
-      case 'object':
-        return value === null ? '' : JSON.stringify(value);
-      case 'undefined':
-      case 'function':
-      case 'symbol':
-        return '';
-    }
   }
 }
 

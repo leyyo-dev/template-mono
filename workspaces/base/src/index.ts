@@ -1,5 +1,7 @@
 import './guard.ts';
+import './literals.ts';
 
+export { TemplateEscapeItems, type TemplateEscape } from './template-escape.ts';
 export { TemplateRenderError } from './template-render.error.ts';
 export {
   TemplateProvider,
@@ -7,7 +9,6 @@ export {
   type CompiledTemplate,
   type TemplateData,
   type TemplateDataMap,
-  type TemplateEscape,
   type TemplateOptions,
   type TemplateSetupOptions,
 } from './provider.ts';

@@ -1,4 +1,8 @@
 {
+  "leyyo.template.TemplateEscape": {
+    "html": "HTML",
+    "none": "None"
+  },
   "leyyo.template.error": {
     "TemplateRenderError": "Template {{template}} of {{engine}} could not be rendered"
   }

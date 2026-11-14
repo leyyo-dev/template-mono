@@ -1,10 +1,10 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { packageAssets, provider } from '@leyyo/core';
 import { templateCli, type TemplateCliRequest } from '@leyyo/template';
 import { TemplateMemory } from '@leyyo/template/testing';
+import { folderWith } from './support.ts';
 
 afterEach(() => {
   provider.$testClear('template');
@@ -12,18 +12,16 @@ afterEach(() => {
   packageAssets.$testReset();
 });
 
-/** A project folder with a package.json of the dependencies and the files. */
+/** A project folder with a package.json of the dependencies and the files, removed after the test. */
 function projectWith(
   dependencies: readonly string[],
   files: Readonly<Record<string, string>>,
 ): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'leyyo-template-cli-'));
   const deps = Object.fromEntries(dependencies.map((d) => [d, '*']));
-  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ dependencies: deps }));
-  for (const [file, text] of Object.entries(files)) {
-    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-    fs.writeFileSync(path.join(dir, file), text);
-  }
+  const dir = folderWith('leyyo-template-cli-', {
+    'package.json': JSON.stringify({ dependencies: deps }),
+    ...files,
+  });
   return dir;
 }
 

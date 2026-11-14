@@ -20,6 +20,15 @@
 <!-- banner:end -->
 <!-- prettier-ignore-end -->
 
+🟩 leyyo
+🟩 template
+🟩 source
+
+🟦 typescript
+
+🟥 x-be-component
+🟥 x-mr-child
+
 # @leyyo/template-sources
 
 Custom sources of the Leyyo template area: values of the application's own objects in every
