@@ -91,6 +91,8 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
   readonly extension: string;
   readonly isCached: boolean;
   private readonly _compiled = new Map<string, CompiledTemplate>();
+  /** The templates being rendered, innermost last; rendering is synchronous, so partials see theirs. */
+  private readonly _rendering: string[] = [];
 
   /**
    * Takes the technology, the name and the options every engine shares.
@@ -159,9 +161,9 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
   /**
    * Renders a template given as text (stored elsewhere, e.g. in a database), never cached; its
    * partials are files of the assets, read as `render` reads a template.
-   * @throws {DeveloperError} `leyyo.template.invalid-template`, and `leyyo.template.invalid-name`
-   * or `leyyo.template.not-found` for a partial.
-   * @throws {TemplateRenderError} When rendering fails with this data.
+   * @throws {DeveloperError} `leyyo.template.invalid-template`.
+   * @throws {TemplateRenderError} When rendering fails with this data, and for a partial that is
+   * refused or missing (`partial` names it).
    */
   renderText(source: string, data: TemplateData = {}): Promise<string> {
     return this._run('(text)', () => this.compile(source, '(text)'), data);
@@ -199,12 +201,21 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
   /**
    * The text of a partial (`{{> header}}`) by its name, read like a template: a name of
    * kebab-case segments (never `..`, an absolute path or a backslash), a file of the templates
-   * folder. Engines read their partials only through it.
-   * @throws {DeveloperError} `leyyo.template.invalid-name`, `leyyo.template.not-found`.
+   * folder. Engines read their partials only through it, while a template renders. A partial
+   * is named by the template, so a wrong one fails the rendering, not the setup.
+   * @throws {TemplateRenderError} For a refused or missing partial, with `partial` and the
+   * template being rendered; a refused name is never read.
    */
   protected partialOf(name: string): string {
-    this._checkName(name);
-    return this._sourceOrThrow(name);
+    const source = NAME.test(name) ? this.sourceOf(name) : undefined;
+    if (source === undefined) {
+      throw new TemplateRenderError({
+        engine: this.name,
+        template: this._rendering.at(-1) ?? name,
+        partial: name,
+      });
+    }
+    return source;
   }
 
   /**
@@ -227,17 +238,20 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
 
   /**
    * Compiles (or takes) a template and renders it at once: a mistake of the template is thrown as
-   * it is, one of the data as `TemplateRenderError`.
+   * it is, one of the data or of a partial as `TemplateRenderError`.
    */
   private _now(name: string, compiledOf: () => CompiledTemplate, data: TemplateData): string {
     const compiled = compiledOf();
     templateRun.start();
+    this._rendering.push(name);
     try {
       return compiled(data, templateHelpers);
     } catch (e) {
-      throw e instanceof DeveloperError
+      throw e instanceof DeveloperError || e instanceof TemplateRenderError
         ? e
         : TemplateRenderError.from(e, { engine: this.name, template: name });
+    } finally {
+      this._rendering.pop();
     }
   }
 

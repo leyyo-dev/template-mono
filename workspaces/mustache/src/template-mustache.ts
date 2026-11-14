@@ -34,7 +34,7 @@ const PLACEHOLDER = /\{\{\s*([\w$.]+)\s*\}\}/g;
  * The Mustache engine of the template area, on `mustache`: logic-less templates, the format of
  * the texts of leyyo/i18n-mono. `TemplateMustache.create().attach()`; templates are
  * `src/assets/templates/<name>.mustache`, partials (`{{> header}}`) found the same way (a kebab-case
- * name, never `..` or an absolute path; a missing one fails like a missing template).
+ * name, never `..` or an absolute path; a missing or refused one is `TemplateRenderError`).
  * `{{value}}` is escaped as HTML (unless `.template({ escape: 'none' })`), `{{{value}}}` written
  * as it is. The helpers of Leyyo are sections:
  * - `{{#t}}acme.orders.Order:status{{/t}}`: a text in the caller's language (`root:key`); its

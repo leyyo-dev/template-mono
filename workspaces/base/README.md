@@ -44,7 +44,8 @@ in the view, so the data never names a root key so.
   stands and the whole text is escaped once; it is never rendered as a template.
 - The values inside a helper section reach the helper as they are; its answer is escaped once.
 - A partial (`{{> header}}`) is a template file like any other: a kebab-case name, never `..` or an
-  absolute path; a missing or refused one fails like a missing template.
+  absolute path. A missing or refused one fails the rendering with `TemplateRenderError`
+  (`template` and `partial` name them; a refused name is never read), never renders empty.
 
 - `{{#context}}leyyo.caller.Csrf.token{{/context}}` writes the CSRF token of
   `@leyyo/caller-csrf` into a form (`<input type="hidden" name="_csrf" value="...">`); the

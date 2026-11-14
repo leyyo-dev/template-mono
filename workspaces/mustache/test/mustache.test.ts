@@ -191,23 +191,55 @@ describe('[1.8] partials', () => {
     const dir = appWith({ 'templates/page.mustache': 'page', 'secret.mustache': 'SECRET' });
     const engine = TemplateMustache.create().attach();
     for (const name of ['../secret', '../../secret', path.join(dir, 'secret'), '..\\secret']) {
-      await expect(engine.renderText(`a{{> ${name}}}b`)).rejects.toMatchObject({
-        code: 'leyyo.template.invalid-name',
+      const e: unknown = await engine.renderText(`a{{> ${name}}}b`).catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(TemplateRenderError);
+      expect((e as TemplateRenderError).params).toMatchObject({
+        template: '(text)',
+        partial: name,
       });
     }
     fs.writeFileSync(path.join(dir, 'templates/outer.mustache'), '{{> ../secret}}');
-    await expect(engine.render('outer')).rejects.toMatchObject({
-      code: 'leyyo.template.invalid-name',
+    const outer: unknown = await engine.render('outer').catch((x: unknown) => x);
+    expect(outer).toBeInstanceOf(TemplateRenderError);
+    expect((outer as TemplateRenderError).params).toMatchObject({
+      template: 'outer',
+      partial: '../secret',
     });
   });
 
   it('[1.8.2] a missing partial fails like a missing template, never renders empty', async () => {
     appWith({ 'templates/page.mustache': 'a{{> nowhere}}b' });
     const engine = TemplateMustache.create().attach();
-    await expect(engine.render('page')).rejects.toMatchObject({
-      code: 'leyyo.template.not-found',
+    const e: unknown = await engine.render('page').catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(TemplateRenderError);
+    expect((e as TemplateRenderError).params).toMatchObject({
+      template: 'page',
+      partial: 'nowhere',
     });
-    await expect(engine.renderText('{{> nowhere}}')).rejects.toThrow(DeveloperError);
+    await expect(engine.renderText('{{> nowhere}}')).rejects.toThrow(TemplateRenderError);
+  });
+
+  it('[1.8.3] a failing partial is TemplateRenderError naming the template and the partial, not a DeveloperError', () => {
+    appWith({
+      'templates/page.mustache': 'a{{> parts/nowhere}}b',
+      'templates/shell.mustache': '[{{> page}}]',
+    });
+    const engine = TemplateMustache.create().attach();
+    let caught: unknown;
+    try {
+      engine.renderSync('shell');
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(TemplateRenderError);
+    expect(caught).not.toBeInstanceOf(DeveloperError);
+    expect((caught as TemplateRenderError).params).toMatchObject({
+      engine: 'mustache',
+      template: 'shell',
+      partial: 'parts/nowhere',
+    });
+    // A template that is missing itself is still the developer's mistake.
+    expect(() => engine.renderSync('nowhere')).toThrow(DeveloperError);
   });
 });
 

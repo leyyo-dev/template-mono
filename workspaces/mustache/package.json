@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/template-mustache",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "The Mustache engine of the Leyyo template area",
   "keywords": [
     "leyyo",
