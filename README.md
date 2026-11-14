@@ -24,7 +24,7 @@
 
 The template area of Leyyo and its engines as providers: pages, email bodies, messages and generated files from templates
 
-Workspaces (all share one version):
+Workspaces (each versions on its own):
 
 - `workspaces/base`: `@leyyo/template`, the base package (`x-be-component`).
 - `workspaces/mustache`: `@leyyo/template-mustache`, the Mustache engine.
