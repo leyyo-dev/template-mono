@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, test } from 'vitest';
+import { strict as assert } from 'node:assert';
 import {
   asl,
   AUTH_CLAIMS,
@@ -16,7 +17,7 @@ import {
   languagePolicy,
   systemInfo,
 } from '@leyyo/core';
-import { testTool } from '@leyyo/core/testing';
+import { testMatch, testTool } from '@leyyo/core/testing';
 import { texts } from '@leyyo/common-i18n';
 import { templateHelpers, TemplateRenderError } from '@leyyo/template';
 import { TemplateMemory } from '@leyyo/template/testing';
@@ -38,62 +39,69 @@ function appWith(files: Readonly<Record<string, string>>): string {
 }
 
 describe('[2.1] rendering', () => {
-  it('[2.1.1] renders a template of the code or of the assets, escaping HTML by default', async () => {
+  test('[2.1.1] renders a template of the code or of the assets, escaping HTML by default', async () => {
     appWith({ 'templates/order-detail.html': '<h1>{{order.title}}</h1>{{{order.note}}}' });
     const engine = TemplateMemory.create().templates({ greeting: 'Hello {{name}}' }).attach();
-    expect(await engine.render('greeting', { name: '<Ada>' })).toBe('Hello &lt;Ada&gt;');
-    expect(
+    assert.equal(await engine.render('greeting', { name: '<Ada>' }), 'Hello &lt;Ada&gt;');
+    assert.equal(
       await engine.render('order-detail', { order: { title: 'A & B', note: '<b>x</b>' } }),
-    ).toBe('<h1>A &amp; B</h1><b>x</b>');
-    expect(engine.rendered.map((r) => r.template)).toEqual(['greeting', 'order-detail']);
+      '<h1>A &amp; B</h1><b>x</b>',
+    );
+    testMatch.same(
+      engine.rendered.map((r) => r.template),
+      ['greeting', 'order-detail'],
+    );
   });
 
-  it('[2.1.2] escape none writes the values as they are', async () => {
+  test('[2.1.2] escape none writes the values as they are', async () => {
     const engine = TemplateMemory.create('plain')
       .template({ escape: 'none' })
       .templates({ body: 'Hi {{name}}' })
       .attach();
-    expect(await engine.render('body', { name: '<Ada>' })).toBe('Hi <Ada>');
-    expect(await engine.renderText('{{a}}+{{b}}', { a: 1, b: 2 })).toBe('1+2');
+    assert.equal(await engine.render('body', { name: '<Ada>' }), 'Hi <Ada>');
+    assert.equal(await engine.renderText('{{a}}+{{b}}', { a: 1, b: 2 }), '1+2');
   });
 
-  it('[2.1.3] a wrong name, a missing template or a wrong option is a developer error', async () => {
+  test('[2.1.3] a wrong name, a missing template or a wrong option is a developer error', async () => {
     appWith({});
     const engine = TemplateMemory.create().attach();
-    expect(await testTool.rejectionCodeOf(() => engine.render('Order_Detail'))).toBe(
+    assert.equal(
+      await testTool.rejectionCodeOf(() => engine.render('Order_Detail')),
       'leyyo.template.invalid-name',
     );
-    expect(await testTool.rejectionCodeOf(() => engine.render('missing'))).toBe(
+    assert.equal(
+      await testTool.rejectionCodeOf(() => engine.render('missing')),
       'leyyo.template.not-found',
     );
-    expect(() => TemplateMemory.create('bad').template({ extension: 'html' }).attach()).toThrow(
+    assert.throws(
+      () => TemplateMemory.create('bad').template({ extension: 'html' }).attach(),
       DeveloperError,
     );
   });
 
-  it('[2.1.4] a template that fails with its data is a TemplateRenderError', async () => {
+  test('[2.1.4] a template that fails with its data is a TemplateRenderError', async () => {
     const engine = TemplateMemory.create().templates({ x: '{{a}}' }).attach();
     const data = {
       get a(): string {
         throw new Error('broken getter');
       },
     };
-    await expect(engine.render('x', data)).rejects.toThrow(TemplateRenderError);
+    await assert.rejects(engine.render('x', data), TemplateRenderError);
   });
 
-  it('[2.1.5] a compiled template is kept; clear reads the file again', async () => {
+  test('[2.1.5] a compiled template is kept; clear reads the file again', async () => {
     const dir = appWith({ 'templates/page.html': 'one' });
     const engine = TemplateMemory.create().attach();
-    expect(await engine.render('page')).toBe('one');
+    assert.equal(await engine.render('page'), 'one');
     fs.writeFileSync(path.join(dir, 'templates/page.html'), 'two');
-    expect(await engine.render('page')).toBe('one');
+    assert.equal(await engine.render('page'), 'one');
     engine.clear();
-    expect(await engine.render('page')).toBe('two');
+    assert.equal(await engine.render('page'), 'two');
   });
 });
 
 describe('[2.2] helpers', () => {
-  it('[2.2.1] texts come in the language of the call; a missing one shows its key', async () => {
+  test('[2.2.1] texts come in the language of the call; a missing one shows its key', async () => {
     appWith({
       'i18n/en.json': JSON.stringify({ 'acme.orders.Order': { title: 'Order {{no}}' } }),
       'i18n/tr.json': JSON.stringify({ 'acme.orders.Order': { title: 'Sipariş {{no}}' } }),
@@ -102,23 +110,23 @@ describe('[2.2] helpers', () => {
     const engine = TemplateMemory.create()
       .templates({ h: '{{t acme.orders.Order:title}}' })
       .attach();
-    expect(templateHelpers.t('acme.orders.Order', 'title', { no: 7 })).toBe('Order 7');
-    expect(templateHelpers.t('acme.orders.Order', 'none')).toBe('none');
-    expect(templateHelpers.text('acme.orders.Order:title')).toBe('Order {{no}}');
+    assert.equal(templateHelpers.t('acme.orders.Order', 'title', { no: 7 }), 'Order 7');
+    assert.equal(templateHelpers.t('acme.orders.Order', 'none'), 'none');
+    assert.equal(templateHelpers.text('acme.orders.Order:title'), 'Order {{no}}');
     await asl.run('app', async () => {
       callLanguage.set('tr');
-      expect(await engine.render('h')).toBe('Sipariş {{no}}');
+      assert.equal(await engine.render('h'), 'Sipariş {{no}}');
     });
   });
 
-  it('[2.2.2] dates and numbers in the language of the call; other values as given', () => {
-    expect(templateHelpers.number(1234.5)).toBe('1,234.5');
-    expect(templateHelpers.date('2026-11-13T10:00:00Z')).toBe('Nov 13, 2026');
-    expect(templateHelpers.date('not a date')).toBe('not a date');
-    expect(templateHelpers.number('x')).toBe('x');
+  test('[2.2.2] dates and numbers in the language of the call; other values as given', () => {
+    assert.equal(templateHelpers.number(1234.5), '1,234.5');
+    assert.equal(templateHelpers.date('2026-11-13T10:00:00Z'), 'Nov 13, 2026');
+    assert.equal(templateHelpers.date('not a date'), 'not a date');
+    assert.equal(templateHelpers.number('x'), 'x');
   });
 
-  it('[2.2.3] formats follow the locale a locale package set; the language stays apart', async () => {
+  test('[2.2.3] formats follow the locale a locale package set; the language stays apart', async () => {
     const engine = TemplateMemory.create()
       .templates({ l: '{{context language}}/{{context locale}}' })
       .attach();
@@ -130,9 +138,9 @@ describe('[2.2] helpers', () => {
     });
     await asl.run('app', async () => {
       callLanguage.set('pt-BR-x-legal');
-      expect(templateHelpers.number(1234.5)).toBe('1.234,5');
-      expect(templateHelpers.date('2026-11-13T10:00:00Z')).toBe('13 de nov. de 2026');
-      expect(await engine.render('l')).toBe('pt/pt-BR-x-legal');
+      assert.equal(templateHelpers.number(1234.5), '1.234,5');
+      assert.equal(templateHelpers.date('2026-11-13T10:00:00Z'), '13 de nov. de 2026');
+      assert.equal(await engine.render('l'), 'pt/pt-BR-x-legal');
     });
   });
 });
@@ -149,22 +157,25 @@ describe('[2.3] config', () => {
     config.$testReset();
   });
 
-  it('[2.3.1] a value of the config that is not secret; a secret one never', async () => {
-    expect(ShopConfig.name).toBe('ShopConfig');
+  test('[2.3.1] a value of the config that is not secret; a secret one never', async () => {
+    assert.equal(ShopConfig.name, 'ShopConfig');
     config.load({ sources: [testTool.source()] });
-    expect(templateHelpers.config('acme.shop.ShopConfig:supportEmail')).toBe('help@acme.test');
-    expect(templateHelpers.config('acme.shop.ShopConfig:languages')).toBe('["en","tr"]');
+    assert.equal(templateHelpers.config('acme.shop.ShopConfig:supportEmail'), 'help@acme.test');
+    assert.equal(templateHelpers.config('acme.shop.ShopConfig:languages'), '["en","tr"]');
     const engine = TemplateMemory.create()
       .templates({ footer: 'Write to {{config acme.shop.ShopConfig:supportEmail}}' })
       .attach();
-    expect(await engine.render('footer')).toBe('Write to help@acme.test');
-    expect(testTool.codeOf(() => templateHelpers.config('acme.shop.ShopConfig:apiKey'))).toBe(
+    assert.equal(await engine.render('footer'), 'Write to help@acme.test');
+    assert.equal(
+      testTool.codeOf(() => templateHelpers.config('acme.shop.ShopConfig:apiKey')),
       'leyyo.template.secret-config',
     );
-    expect(testTool.codeOf(() => templateHelpers.config('acme.shop.ShopConfig:missing'))).toBe(
+    assert.equal(
+      testTool.codeOf(() => templateHelpers.config('acme.shop.ShopConfig:missing')),
       'leyyo.template.invalid-config',
     );
-    expect(testTool.codeOf(() => templateHelpers.config('no-reference'))).toBe(
+    assert.equal(
+      testTool.codeOf(() => templateHelpers.config('no-reference')),
       'leyyo.template.invalid-config',
     );
   });
@@ -180,7 +191,7 @@ const shopCtx = defineAslRules<{ tenantName: string; email: string; plan: string
 );
 
 describe('[2.4] context and app', () => {
-  it('[2.4.1] the correlation id, the language and fields marked render; no other field', async () => {
+  test('[2.4.1] the correlation id, the language and fields marked render; no other field', async () => {
     const engine = TemplateMemory.create()
       .templates({
         head: '{{context acme.shop.Ctx.tenantName}}/{{context acme.shop.Ctx.plan}}/{{context correlationId}}/{{context language}}',
@@ -192,35 +203,42 @@ describe('[2.4] context and app', () => {
         shopCtx.set('tenantName', 'Acme');
         shopCtx.set('email', 'a@b.test');
         callLanguage.set('tr');
-        expect(await engine.render('head')).toBe('Acme/free/c-1/tr');
-        expect(() => templateHelpers.context('acme.shop.Ctx.email')).toThrow(
-          expect.objectContaining({ code: 'leyyo.template.invalid-context' }),
+        assert.equal(await engine.render('head'), 'Acme/free/c-1/tr');
+        assert.throws(
+          () => templateHelpers.context('acme.shop.Ctx.email'),
+          testMatch.error({ code: 'leyyo.template.invalid-context' }),
         );
       },
       { correlationId: 'c-1' },
     );
-    expect(templateHelpers.context('acme.shop.Ctx.tenantName')).toBe('');
-    expect(() => templateHelpers.context('acme.shop.Nothing')).toThrow(
-      expect.objectContaining({ code: 'leyyo.template.invalid-context' }),
+    assert.equal(templateHelpers.context('acme.shop.Ctx.tenantName'), '');
+    assert.throws(
+      () => templateHelpers.context('acme.shop.Nothing'),
+      testMatch.error({ code: 'leyyo.template.invalid-context' }),
     );
   });
 
-  it('[2.4.2] what the application says of itself and gives at startup; nothing of the host', async () => {
+  test('[2.4.2] what the application says of itself and gives at startup; nothing of the host', async () => {
     const engine = TemplateMemory.create()
       .templates({ foot: 'v{{app version}} {{app environment}}' })
       .attach();
     templateHelpers.setApp({ environment: 'prod' });
-    expect(await engine.render('foot')).toBe(`v${systemInfo.version ?? ''} prod`);
-    expect(templateHelpers.app('name')).toBe(systemInfo.name ?? '');
-    expect(() => templateHelpers.app('hostname')).toThrow(
-      expect.objectContaining({ code: 'leyyo.template.invalid-app' }),
+    assert.equal(await engine.render('foot'), `v${systemInfo.version ?? ''} prod`);
+    assert.equal(templateHelpers.app('name'), systemInfo.name ?? '');
+    assert.throws(
+      () => templateHelpers.app('hostname'),
+      testMatch.error({ code: 'leyyo.template.invalid-app' }),
     );
-    expect(() => {
-      templateHelpers.setApp({ build: {} as unknown as string });
-    }).toThrow(expect.objectContaining({ code: 'leyyo.template.invalid-app' }));
+    assert.throws(
+      () => {
+        templateHelpers.setApp({ build: {} as unknown as string });
+      },
+      testMatch.error({ code: 'leyyo.template.invalid-app' }),
+    );
     templateHelpers.$testReset();
-    expect(() => templateHelpers.app('environment')).toThrow(
-      expect.objectContaining({ code: 'leyyo.template.invalid-app' }),
+    assert.throws(
+      () => templateHelpers.app('environment'),
+      testMatch.error({ code: 'leyyo.template.invalid-app' }),
     );
   });
 });
@@ -236,12 +254,12 @@ declare module '@leyyo/template' {
 }
 
 describe('[2.5] data by name', () => {
-  it('[2.5.1] a name of TemplateDataMap needs its data; another name any data', async () => {
+  test('[2.5.1] a name of TemplateDataMap needs its data; another name any data', async () => {
     const engine = TemplateMemory.create()
       .templates({ invoice: 'No {{invoice.no}}', other: 'x' })
       .attach();
-    expect(await engine.render('invoice', { invoice: { no: 'A-1' } })).toBe('No A-1');
-    expect(await engine.render('other')).toBe('x');
+    assert.equal(await engine.render('invoice', { invoice: { no: 'A-1' } }), 'No A-1');
+    assert.equal(await engine.render('other'), 'x');
     // @ts-expect-error the data of invoice is InvoiceData
     await engine.render('invoice', { order: 1 }).catch(() => undefined);
     // @ts-expect-error invoice needs its data
@@ -250,112 +268,129 @@ describe('[2.5] data by name', () => {
 });
 
 describe('[2.6] at once', () => {
-  it('[2.6.1] renderSync answers the text or throws the same errors', () => {
+  test('[2.6.1] renderSync answers the text or throws the same errors', () => {
     const engine = TemplateMemory.create().templates({ hi: 'Hi {{name}}' }).attach();
-    expect(engine.renderSync('hi', { name: '<A>' })).toBe('Hi &lt;A&gt;');
-    expect(() => engine.renderSync('missing')).toThrow(
-      expect.objectContaining({ code: 'leyyo.template.not-found' }),
+    assert.equal(engine.renderSync('hi', { name: '<A>' }), 'Hi &lt;A&gt;');
+    assert.throws(
+      () => engine.renderSync('missing'),
+      testMatch.error({ code: 'leyyo.template.not-found' }),
     );
     const data = {
       get name(): string {
         throw new Error('broken getter');
       },
     };
-    expect(() => engine.renderSync('hi', data)).toThrow(TemplateRenderError);
+    assert.throws(() => engine.renderSync('hi', data), TemplateRenderError);
   });
 });
 
 describe('[2.7] user', () => {
-  it('[2.7.1] the name from the first claim that holds a text; empty when anonymous or outside a call', async () => {
+  test('[2.7.1] the name from the first claim that holds a text; empty when anonymous or outside a call', async () => {
     const engine = TemplateMemory.create().templates({ hi: 'Hi {{user name}}' }).attach();
     await asl.run('http', async () => {
       asl.set(AUTH_CLAIMS, { sub: 'u-1', name: ' ', preferred_username: 'ada<' });
-      expect(await engine.render('hi')).toBe('Hi ada&lt;');
+      assert.equal(await engine.render('hi'), 'Hi ada&lt;');
       asl.set(AUTH_CLAIMS, { sub: 'u-1', name: 'Ada Lovelace', preferred_username: 'ada' });
-      expect(await engine.render('hi')).toBe('Hi Ada Lovelace');
+      assert.equal(await engine.render('hi'), 'Hi Ada Lovelace');
       asl.set(AUTH_CLAIMS, { sub: 'u-1' });
-      expect(templateHelpers.user('name')).toBe('');
+      assert.equal(templateHelpers.user('name'), '');
     });
     asl.run('http', () => {
-      expect(templateHelpers.user('name')).toBe('');
+      assert.equal(templateHelpers.user('name'), '');
     });
-    expect(templateHelpers.user('name')).toBe('');
+    assert.equal(templateHelpers.user('name'), '');
   });
 
-  it('[2.7.2] the claims of the name are set at startup; other fields and the value stay out of errors', () => {
+  test('[2.7.2] the claims of the name are set at startup; other fields and the value stay out of errors', () => {
     templateHelpers.setUserNameClaims(['display_name', 'name']);
     asl.run('http', () => {
       asl.set(AUTH_CLAIMS, { name: 'Ada', display_name: 'Countess' });
-      expect(templateHelpers.user('name')).toBe('Countess');
+      assert.equal(templateHelpers.user('name'), 'Countess');
       const thrown = testTool.errorOf(() => templateHelpers.user('email'));
-      expect(thrown).toBeInstanceOf(DeveloperError);
-      expect(thrown).toMatchObject({ code: 'leyyo.template.invalid-user' });
-      expect(JSON.stringify((thrown as DeveloperError).params)).not.toContain('Countess');
+      assert.ok(thrown instanceof DeveloperError);
+      testMatch.like(thrown, { code: 'leyyo.template.invalid-user' });
+      assert.ok(!JSON.stringify(thrown.params).includes('Countess'));
     });
-    expect(() => {
-      templateHelpers.setUserNameClaims([]);
-    }).toThrow(expect.objectContaining({ code: 'leyyo.template.invalid-user' }));
+    assert.throws(
+      () => {
+        templateHelpers.setUserNameClaims([]);
+      },
+      testMatch.error({ code: 'leyyo.template.invalid-user' }),
+    );
     templateHelpers.$testReset();
     asl.run('http', () => {
       asl.set(AUTH_CLAIMS, { name: 'Ada', display_name: 'Countess' });
-      expect(templateHelpers.user('name')).toBe('Ada');
+      assert.equal(templateHelpers.user('name'), 'Ada');
     });
   });
 });
 
 describe('[2.8] added helpers', () => {
-  it('[2.8.1] a helper of extend renders in the memory engine like a built-in one, escaped', async () => {
+  test('[2.8.1] a helper of extend renders in the memory engine like a built-in one, escaped', async () => {
     templateHelpers.extend('shout', (argument) => `${argument.toUpperCase()}<!>`);
-    expect(templateHelpers.extras.has('shout')).toBe(true);
+    assert.equal(templateHelpers.extras.has('shout'), true);
     const engine = TemplateMemory.create()
       .templates({ hi: 'Hi {{shout ada}} {{nothing here}}' })
       .attach();
-    expect(await engine.render('hi')).toBe('Hi ADA&lt;!&gt; {{nothing here}}');
-    expect(templateHelpers.hasRendered).toBe(true);
+    assert.equal(await engine.render('hi'), 'Hi ADA&lt;!&gt; {{nothing here}}');
+    assert.equal(templateHelpers.hasRendered, true);
   });
 
-  it('[2.8.2] a name is kebab-case or camelCase, never a built-in or a taken one', () => {
+  test('[2.8.2] a name is kebab-case or camelCase, never a built-in or a taken one', () => {
     templateHelpers.extend('my-helper', (a) => a);
     templateHelpers.extend('myHelper', (a) => a);
     for (const name of ['My', 'my_helper', 'my-', '', '1x']) {
-      expect(() => {
-        templateHelpers.extend(name, (a) => a);
-      }).toThrow(expect.objectContaining({ code: 'leyyo.template.invalid-helper' }));
+      assert.throws(
+        () => {
+          templateHelpers.extend(name, (a) => a);
+        },
+        testMatch.error({ code: 'leyyo.template.invalid-helper' }),
+      );
     }
     for (const name of [...templateHelpers.names, 'my-helper']) {
-      expect(() => {
-        templateHelpers.extend(name, (a) => a);
-      }).toThrow(expect.objectContaining({ code: 'leyyo.template.duplicate-helper' }));
+      assert.throws(
+        () => {
+          templateHelpers.extend(name, (a) => a);
+        },
+        testMatch.error({ code: 'leyyo.template.duplicate-helper' }),
+      );
     }
   });
 
-  it('[2.8.3] no helper is added once a template has rendered', () => {
+  test('[2.8.3] no helper is added once a template has rendered', () => {
     TemplateMemory.create().templates({ x: 'x' }).attach().renderSync('x');
-    expect(() => {
-      templateHelpers.extend('late', (a) => a);
-    }).toThrow(expect.objectContaining({ code: 'leyyo.template.late-helper' }));
+    assert.throws(
+      () => {
+        templateHelpers.extend('late', (a) => a);
+      },
+      testMatch.error({ code: 'leyyo.template.late-helper' }),
+    );
     templateHelpers.$testReset();
-    expect(templateHelpers.hasRendered).toBe(false);
+    assert.equal(templateHelpers.hasRendered, false);
     templateHelpers.extend('late', (a) => a);
-    expect(templateHelpers.extras.has('late')).toBe(true);
+    assert.equal(templateHelpers.extras.has('late'), true);
   });
 });
 
 describe('[2.9] writing values', () => {
-  it('[2.9.1] templateHelpers.write writes every kind of value as the engines do', () => {
-    expect(templateHelpers.write('a')).toBe('a');
-    expect(templateHelpers.write(2)).toBe('2');
-    expect(templateHelpers.write(false)).toBe('false');
-    expect(templateHelpers.write(3n)).toBe('3');
-    expect(templateHelpers.write({ a: 1 })).toBe('{"a":1}');
-    expect(templateHelpers.write(null)).toBe('');
-    expect(templateHelpers.write(undefined)).toBe('');
-    expect(templateHelpers.write(() => 1)).toBe('');
+  test('[2.9.1] templateHelpers.write writes every kind of value as the engines do', () => {
+    assert.equal(templateHelpers.write('a'), 'a');
+    assert.equal(templateHelpers.write(2), '2');
+    assert.equal(templateHelpers.write(false), 'false');
+    assert.equal(templateHelpers.write(3n), '3');
+    assert.equal(templateHelpers.write({ a: 1 }), '{"a":1}');
+    assert.equal(templateHelpers.write(null), '');
+    assert.equal(templateHelpers.write(undefined), '');
+    assert.equal(
+      templateHelpers.write(() => 1),
+      '',
+    );
   });
 
-  it('[2.9.2] the memory engine escapes like Mustache: quotes, slash, backtick and equals too', async () => {
+  test('[2.9.2] the memory engine escapes like Mustache: quotes, slash, backtick and equals too', async () => {
     const engine = TemplateMemory.create().templates({ page: '{{v}}|{{{v}}}' }).attach();
-    expect(await engine.render('page', { v: `<a href="x/y" k='1'>\`=&` })).toBe(
+    assert.equal(
+      await engine.render('page', { v: `<a href="x/y" k='1'>\`=&` }),
       '&lt;a href&#x3D;&quot;x&#x2F;y&quot; k&#x3D;&#39;1&#39;&gt;&#x60;&#x3D;&amp;|' +
         `<a href="x/y" k='1'>\`=&`,
     );
@@ -363,27 +398,28 @@ describe('[2.9] writing values', () => {
 });
 
 describe('[2.10] bounded caches', () => {
-  it('[2.10.1] past maxCached the least recently rendered template is compiled again', async () => {
+  test('[2.10.1] past maxCached the least recently rendered template is compiled again', async () => {
     const dir = appWith({
       'templates/a.html': 'a',
       'templates/b.html': 'b',
       'templates/c.html': 'c',
     });
     const engine = TemplateMemory.create().template({ maxCached: 2 }).attach();
-    expect(await engine.render('a')).toBe('a');
-    expect(await engine.render('b')).toBe('b');
-    expect(await engine.render('a')).toBe('a');
-    expect(await engine.render('c')).toBe('c');
+    assert.equal(await engine.render('a'), 'a');
+    assert.equal(await engine.render('b'), 'b');
+    assert.equal(await engine.render('a'), 'a');
+    assert.equal(await engine.render('c'), 'c');
     fs.writeFileSync(path.join(dir, 'templates/a.html'), 'a2');
     fs.writeFileSync(path.join(dir, 'templates/b.html'), 'b2');
     // a was rendered after b: b was evicted and is read again, a is still kept.
-    expect(await engine.render('a')).toBe('a');
-    expect(await engine.render('b')).toBe('b2');
+    assert.equal(await engine.render('a'), 'a');
+    assert.equal(await engine.render('b'), 'b2');
   });
 
-  it('[2.10.2] maxCached is a whole number of 1 or more', () => {
+  test('[2.10.2] maxCached is a whole number of 1 or more', () => {
     for (const maxCached of [0, -1, 1.5, Number.NaN]) {
-      expect(testTool.codeOf(() => TemplateMemory.create().template({ maxCached }).attach())).toBe(
+      assert.equal(
+        testTool.codeOf(() => TemplateMemory.create().template({ maxCached }).attach()),
         'leyyo.template.invalid-options',
       );
       provider.$testForgetPending();

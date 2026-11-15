@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, test } from 'vitest';
+import { strict as assert } from 'node:assert';
 import { packageAssets, provider } from '@leyyo/core';
-import { testTool } from '@leyyo/core/testing';
+import { testMatch, testTool } from '@leyyo/core/testing';
 import { templateCli, type TemplateCliRequest } from '@leyyo/template';
 import { TemplateMemory } from '@leyyo/template/testing';
 import { folderWith } from './support.ts';
@@ -31,7 +32,7 @@ const memory = (): Promise<Readonly<Record<string, unknown>>> =>
   Promise.resolve({ TemplateMemory });
 
 describe('[3.1] preview', () => {
-  it('[3.1.1] renders a template of src/assets with the data file, in the language given', async () => {
+  test('[3.1.1] renders a template of src/assets with the data file, in the language given', async () => {
     const root = projectWith(['@leyyo/template-mustache'], {
       'src/assets/templates/hello.html': '{{t acme.shop.Mail:hello}} {{user.name}}',
       'src/assets/i18n/en.json': JSON.stringify({ 'acme.shop.Mail': { hello: 'Hello' } }),
@@ -40,31 +41,36 @@ describe('[3.1] preview', () => {
     });
     const tr = request('preview', 'hello', '--data', 'user.json', '--lang=tr', '--out', 'x.html');
     const cls = await templateCli.engineOf(tr, root, memory);
-    expect(cls).toBe(TemplateMemory);
+    assert.equal(cls, TemplateMemory);
     const engine = cls.create('cli-preview').attach();
-    expect(await templateCli.run(tr, root, engine)).toBe('Merhaba &lt;Ada&gt;');
-    expect(fs.readFileSync(path.join(root, 'x.html'), 'utf8')).toBe('Merhaba &lt;Ada&gt;');
-    expect(await templateCli.run(request('preview', 'hello'), root, engine)).toBe('Hello ');
+    assert.equal(await templateCli.run(tr, root, engine), 'Merhaba &lt;Ada&gt;');
+    assert.equal(fs.readFileSync(path.join(root, 'x.html'), 'utf8'), 'Merhaba &lt;Ada&gt;');
+    assert.equal(await templateCli.run(request('preview', 'hello'), root, engine), 'Hello ');
   });
 
-  it('[3.1.2] wrong words, no engine or several engines are developer errors', async () => {
+  test('[3.1.2] wrong words, no engine or several engines are developer errors', async () => {
     const none = projectWith([], {});
     const two = projectWith(['@leyyo/template-mustache', '@leyyo/template-nunjucks'], {});
-    expect(
+    assert.equal(
       await testTool.rejectionCodeOf(templateCli.engineOf(request('show', 'x'), none, memory)),
-    ).toBe('leyyo.template.cli.invalid-args');
-    expect(
+      'leyyo.template.cli.invalid-args',
+    );
+    assert.equal(
       await testTool.rejectionCodeOf(templateCli.engineOf(request('preview', 'x'), none, memory)),
-    ).toBe('leyyo.template.cli.no-engine');
-    expect(
-      await testTool.rejectionCodeOf(templateCli.engineOf(request('preview', 'x'), two, memory)),
-    ).toBe('leyyo.template.cli.which-engine');
-    const pug = request('preview', 'x', '--engine', 'pug');
-    expect(await testTool.rejectionCodeOf(templateCli.engineOf(pug, two, memory))).toBe(
       'leyyo.template.cli.no-engine',
     );
-    expect(() => templateCli.request()).toThrow(
-      expect.objectContaining({ code: 'leyyo.template.cli.no-request' }),
+    assert.equal(
+      await testTool.rejectionCodeOf(templateCli.engineOf(request('preview', 'x'), two, memory)),
+      'leyyo.template.cli.which-engine',
+    );
+    const pug = request('preview', 'x', '--engine', 'pug');
+    assert.equal(
+      await testTool.rejectionCodeOf(templateCli.engineOf(pug, two, memory)),
+      'leyyo.template.cli.no-engine',
+    );
+    assert.throws(
+      () => templateCli.request(),
+      testMatch.error({ code: 'leyyo.template.cli.no-request' }),
     );
   });
 });

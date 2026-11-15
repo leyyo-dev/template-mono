@@ -1,22 +1,24 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, test, vi } from 'vitest';
+import { strict as assert } from 'node:assert';
 import { packageGuard, type DeveloperError } from '@leyyo/core';
 import { testTool } from '@leyyo/core/testing';
 import '@leyyo/template-mustache';
 
 describe('[2.1] one copy per process', () => {
-  it('[2.1.1] the key is set on globalThis under the shared symbol', () => {
-    expect(
+  test('[2.1.1] the key is set on globalThis under the shared symbol', () => {
+    assert.equal(
       (globalThis as Record<symbol, unknown>)[Symbol.for('@leyyo/template-mustache/registry')],
-    ).toBe(true);
-    expect(packageGuard.has('@leyyo/template-mustache')).toBe(true);
+      true,
+    );
+    assert.equal(packageGuard.has('@leyyo/template-mustache'), true);
   });
 
-  it('[2.1.2] importing the package again throws a duplicate-package error with its name', async () => {
+  test('[2.1.2] importing the package again throws a duplicate-package error with its name', async () => {
     vi.resetModules();
     packageGuard.$testReset('@leyyo/core');
     packageGuard.$testReset('@leyyo/template');
     const error = await testTool.rejectionOf(import('@leyyo/template-mustache'));
-    expect((error as DeveloperError).code).toBe('leyyo.core.package.duplicate');
-    expect((error as DeveloperError).params['packageName']).toBe('@leyyo/template-mustache');
+    assert.equal((error as DeveloperError).code, 'leyyo.core.package.duplicate');
+    assert.equal((error as DeveloperError).params['packageName'], '@leyyo/template-mustache');
   });
 });

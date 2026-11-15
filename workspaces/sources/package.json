@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/template-sources",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "description": "Custom sources of the Leyyo template area: values of the application's own objects in every template ({{#source}}tenant:name{{/source}})",
   "keywords": [
     "leyyo",
@@ -58,7 +58,7 @@
     "@leyyo/template": "^0.1.18"
   },
   "devDependencies": {
-    "@leyyo/core": "^4.1.221",
+    "@leyyo/core": "^4.1.223",
     "@leyyo/common-i18n": "^4.1.220",
     "@leyyo/template": "*",
     "@leyyo/template-mustache": "*"
