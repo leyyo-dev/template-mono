@@ -4,6 +4,14 @@ import { DeveloperError, packageAssets, provider, Provider, ProviderSetup } from
 import { TemplateEscapeItems, type TemplateEscape } from './template-escape.ts';
 import { TemplateRenderError } from './template-render.error.ts';
 import { templateHelpers, templateRun, type TemplateHelpers } from './template-helpers.ts';
+import { createTemplateCacheStore, type TemplateCacheStore } from './template-cache-store.ts';
+
+/**
+ * The entries each cache of an engine keeps by default (`maxCached`): the compiled templates, the
+ * partials and the engine's own parsed texts. Templates are files, but `renderText` takes texts
+ * from anywhere (a database), so every cache has a limit.
+ */
+export const TEMPLATE_MAX_CACHED = 1000;
 
 /** Leyyo options of every template engine (`.template(...)`). */
 export interface TemplateOptions {
@@ -14,8 +22,17 @@ export interface TemplateOptions {
   readonly escape?: TemplateEscape;
   /** The extension of the template files, with its dot; the engine's own by default (`.mustache`). */
   readonly extension?: string;
-  /** Whether a compiled template is kept for the next render; `true` by default. */
+  /**
+   * Whether a compiled template and the text of a partial are kept for the next render; `true` by
+   * default. Without it a partial is still read once per render, however often it stands there.
+   */
   readonly isCached?: boolean;
+  /**
+   * The entries each cache of the engine keeps at most, the least recently used evicted first
+   * (warned of once, then logged at debug): the compiled templates, the partials, and the texts the
+   * engine's library parsed (`renderText` included). `TEMPLATE_MAX_CACHED` (1000) by default.
+   */
+  readonly maxCached?: number;
 }
 
 /** Options a template setup collects, by setup method. */
@@ -90,7 +107,13 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
   /** The extension of the template files, with its dot. */
   readonly extension: string;
   readonly isCached: boolean;
-  private readonly _compiled = new Map<string, CompiledTemplate>();
+  /** The entries each cache of the engine keeps at most. */
+  readonly maxCached: number;
+  private readonly _compiled: TemplateCacheStore<CompiledTemplate>;
+  /** The texts of the partials, kept like the compiled templates (`isCached`). */
+  private readonly _partials: TemplateCacheStore<string>;
+  /** The texts of the partials of the render running now, when templates are not kept. */
+  private _renderPartials: Map<string, string> | undefined;
   /** The templates being rendered, innermost last; rendering is synchronous, so partials see theirs. */
   private readonly _rendering: string[] = [];
 
@@ -111,24 +134,31 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
     super(tech, name);
     const escape = options.escape ?? 'html';
     const ext = options.extension ?? extension;
+    const maxCached = options.maxCached ?? TEMPLATE_MAX_CACHED;
     if (
       !(TemplateEscapeItems as readonly string[]).includes(escape) ||
-      !/^\.[a-z0-9]+$/.test(ext)
+      !/^\.[a-z0-9]+$/.test(ext) ||
+      !Number.isSafeInteger(maxCached) ||
+      maxCached < 1
     ) {
       throw new DeveloperError(
         'leyyo.template.invalid-options',
-        `A template engine escapes html or none and has an extension such as .mustache`,
+        `A template engine escapes html or none, has an extension such as .mustache and keeps 1 or more templates`,
         {
           escape,
           extension: ext,
-          hint: 'escape says how values are written into the text (html by default); the extension finds the template files.',
-          fix: ".template({ escape: 'none' }) for texts that are not HTML; .template({ extension: '.mustache' }), or leave them out.",
+          maxCached,
+          hint: 'escape says how values are written into the text (html by default); the extension finds the template files; maxCached limits each cache of the engine.',
+          fix: ".template({ escape: 'none' }) for texts that are not HTML; .template({ extension: '.mustache' }); .template({ maxCached: 5000 }); or leave them out.",
         },
       );
     }
     this.escape = escape;
     this.extension = ext;
     this.isCached = options.isCached ?? true;
+    this.maxCached = maxCached;
+    this._compiled = this.createCache('compiled');
+    this._partials = this.createCache('partials');
   }
 
   /**
@@ -178,9 +208,18 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
     return this.escape === 'none' ? text : text.replace(HTML_UNSAFE, (c) => HTML_ESCAPES[c] ?? c);
   }
 
-  /** Forgets the compiled templates, so the next render reads the files again. */
+  /** Forgets the compiled templates and the partials, so the next render reads the files again. */
   clear(): void {
     this._compiled.clear();
+    this._partials.clear();
+  }
+
+  /**
+   * A cache of the engine with the limit of `maxCached`, for what the engine keeps itself (the
+   * texts its library parsed); `clear` of the engine clears it too when the engine says so.
+   */
+  protected createCache<V>(cache: string): TemplateCacheStore<V> {
+    return createTemplateCacheStore<V>(this.maxCached, { engine: this.name, cache });
   }
 
   /**
@@ -203,10 +242,17 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
    * kebab-case segments (never `..`, an absolute path or a backslash), a file of the templates
    * folder. Engines read their partials only through it, while a template renders. A partial
    * is named by the template, so a wrong one fails the rendering, not the setup.
+   * A partial is read once while templates are kept (`isCached`, until `clear`), otherwise once
+   * per render, however often it stands in it (`{{#items}}{{> row}}{{/items}}`).
    * @throws {TemplateRenderError} For a refused or missing partial, with `partial` and the
    * template being rendered; a refused name is never read.
    */
   protected partialOf(name: string): string {
+    const kept = this.isCached ? this._partials : this._renderPartials;
+    const known = kept?.get(name);
+    if (known !== undefined) {
+      return known;
+    }
     const source = NAME.test(name) ? this.sourceOf(name) : undefined;
     if (source === undefined) {
       throw new TemplateRenderError({
@@ -215,6 +261,7 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
         partial: name,
       });
     }
+    kept?.set(name, source);
     return source;
   }
 
@@ -243,6 +290,9 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
   private _now(name: string, compiledOf: () => CompiledTemplate, data: TemplateData): string {
     const compiled = compiledOf();
     templateRun.start();
+    if (this._rendering.length === 0 && !this.isCached) {
+      this._renderPartials = new Map();
+    }
     this._rendering.push(name);
     try {
       return compiled(data, templateHelpers);
@@ -252,6 +302,9 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
         : TemplateRenderError.from(e, { engine: this.name, template: name });
     } finally {
       this._rendering.pop();
+      if (this._rendering.length === 0) {
+        this._renderPartials = undefined;
+      }
     }
   }
 

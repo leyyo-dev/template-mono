@@ -361,3 +361,32 @@ describe('[2.9] writing values', () => {
     );
   });
 });
+
+describe('[2.10] bounded caches', () => {
+  it('[2.10.1] past maxCached the least recently rendered template is compiled again', async () => {
+    const dir = appWith({
+      'templates/a.html': 'a',
+      'templates/b.html': 'b',
+      'templates/c.html': 'c',
+    });
+    const engine = TemplateMemory.create().template({ maxCached: 2 }).attach();
+    expect(await engine.render('a')).toBe('a');
+    expect(await engine.render('b')).toBe('b');
+    expect(await engine.render('a')).toBe('a');
+    expect(await engine.render('c')).toBe('c');
+    fs.writeFileSync(path.join(dir, 'templates/a.html'), 'a2');
+    fs.writeFileSync(path.join(dir, 'templates/b.html'), 'b2');
+    // a was rendered after b: b was evicted and is read again, a is still kept.
+    expect(await engine.render('a')).toBe('a');
+    expect(await engine.render('b')).toBe('b2');
+  });
+
+  it('[2.10.2] maxCached is a whole number of 1 or more', () => {
+    for (const maxCached of [0, -1, 1.5, Number.NaN]) {
+      expect(testTool.codeOf(() => TemplateMemory.create().template({ maxCached }).attach())).toBe(
+        'leyyo.template.invalid-options',
+      );
+      provider.$testForgetPending();
+    }
+  });
+});

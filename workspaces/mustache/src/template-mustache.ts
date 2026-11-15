@@ -4,6 +4,7 @@ import {
   TemplateProvider,
   TemplateSetup,
   type CompiledTemplate,
+  type TemplateCacheStore,
   type TemplateHelpers,
   type TemplateSetupOptions,
 } from '@leyyo/template';
@@ -57,9 +58,16 @@ const PLACEHOLDER = /\{\{\s*([\w$.]+)\s*\}\}/g;
  * The values inside a helper section reach the helper as they are; its output is escaped once,
  * like a value. `t`, `date`, `ago`, `number`, `money`, `config`, `context`, `app`, `user` and the added helpers are taken by
  * the helpers in the view; data never names a root key so.
+ *
+ * The engine parses and renders with a `Mustache.Writer` of its own, never the global one of
+ * `mustache` (whose cache keeps every text it ever parsed): its parsed texts are kept in a cache of
+ * at most `maxCached` entries (1000 by default), cleared by `clear()`.
  */
 export class TemplateMustache extends TemplateProvider<typeof Mustache> {
   readonly native = Mustache;
+  /** Parses and renders, with the bounded cache of the parsed texts. */
+  private readonly _writer = new Mustache.Writer();
+  private readonly _parsed: TemplateCacheStore<string>;
 
   /** The setup of a Mustache engine. */
   static create(name?: string): TemplateMustacheSetup {
@@ -70,11 +78,21 @@ export class TemplateMustache extends TemplateProvider<typeof Mustache> {
 
   protected constructor(name: string | undefined, options: Readonly<TemplateMustacheOptions>) {
     super('mustache', name, options.template, '.mustache');
+    this._parsed = this.createCache('parsed');
+    // The writer reads its cache through `templateCache`, which the types of mustache leave out.
+    (this._writer as Mustache.Writer & { templateCache: Mustache.TemplateCache }).templateCache =
+      this._parsed;
+  }
+
+  /** Forgets the compiled templates, the partials and the parsed texts. */
+  override clear(): void {
+    super.clear();
+    this._parsed.clear();
   }
 
   protected compile(source: string, name: string): CompiledTemplate {
     try {
-      Mustache.parse(source);
+      this._writer.parse(source);
     } catch (e) {
       throw DeveloperError.from(e, `Template ${name} is not valid Mustache`, {
         $code: 'leyyo.template.invalid-template',
@@ -136,7 +154,7 @@ export class TemplateMustache extends TemplateProvider<typeof Mustache> {
         // The helpers packages added (templateHelpers.extend), as sections like the built-in ones.
         ...Object.fromEntries([...helpers.extras].map(([n, f]) => [n, section(f)])),
       };
-      return Mustache.render(source, view, (partial) => this.partialOf(partial), { escape });
+      return this._writer.render(source, view, (partial) => this.partialOf(partial), { escape });
     };
   }
 

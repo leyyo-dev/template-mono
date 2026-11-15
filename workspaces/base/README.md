@@ -57,6 +57,21 @@ in the view, so the data never names a root key so.
   anonymous call. A name is personal data: only the caller's own page shows it, it is never
   logged and never put into an error (decided 2026-11-13).
 
+## Caches
+
+An engine keeps what it read, each cache with a limit, so a long-running process never grows
+without end (`.template({ isCached, maxCached })`):
+
+- `isCached` (`true` by default): the compiled templates and the texts of the partials are kept
+  until `clear()`. Without it a template is compiled for every render, and a partial is still read
+  only once per render, however often it stands there (`{{#items}}{{> row}}{{/items}}`).
+- `maxCached` (`TEMPLATE_MAX_CACHED`, 1000 by default): the entries each cache keeps at most, the
+  compiled templates, the partials and the texts the engine's library parsed (`renderText`
+  included, whose texts may come from a database). Past it the least recently used entry is
+  evicted: the first eviction of a cache is a warning, with the engine, the cache and the limit,
+  each one a debug line. An engine makes its own caches with `createCache(name)` of
+  `TemplateProvider`.
+
 ## Added helpers
 
 A package adds a helper of its own with `templateHelpers.extend(name, (argument) => text)`, once

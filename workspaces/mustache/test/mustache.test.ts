@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   asl,
   AUTH_CLAIMS,
   callLanguage,
   DeveloperError,
+  logger,
   packageAssets,
   packageGuard,
   provider,
@@ -280,5 +281,55 @@ describe('[1.11] helper names', () => {
     expect([...MUSTACHE_HELPER_NAMES].sort()).toEqual(
       ['t', 'date', 'ago', 'number', 'money', 'config', 'context', 'app', 'user'].sort(),
     );
+  });
+});
+
+describe('[1.12] bounded caches', () => {
+  /** The entries of the global cache of `mustache`. */
+  const globalEntries = (): number =>
+    Object.keys((Mustache.templateCache as unknown as { _cache: object })._cache).length;
+
+  it('[1.12.1] texts never fill the global cache of mustache; past maxCached the oldest is evicted, warned of once', async () => {
+    const lines = logger.$testCapture();
+    onTestFinished(() => {
+      logger.$testReset();
+    });
+    const before = globalEntries();
+    const engine = TemplateMustache.create().template({ maxCached: 3 }).attach();
+    for (let index = 0; index < 50; index++) {
+      expect(await engine.renderText(`#${String(index)} {{name}}`, { name: 'x' })).toBe(
+        `#${String(index)} x`,
+      );
+    }
+    expect(globalEntries()).toBe(before);
+    const full = lines.filter(
+      (l) => l.message === 'the template cache is full; the oldest is evicted',
+    );
+    expect(full.length).toBe(1);
+  });
+
+  it('[1.12.2] a partial in a list is read once while templates are kept, once per render otherwise', async () => {
+    appWith({
+      'templates/list.mustache': '{{#items}}{{> row}}{{/items}}',
+      'templates/row.mustache': '<{{.}}>',
+    });
+    const reads = vi.spyOn(fs, 'readFileSync');
+    onTestFinished(() => {
+      reads.mockRestore();
+    });
+    const rowReads = (): number =>
+      reads.mock.calls.filter((c) => String(c[0]).endsWith('row.mustache')).length;
+    const items = Array.from({ length: 50 }, (_, index) => index);
+    const kept = TemplateMustache.create('kept').attach();
+    expect(await kept.render('list', { items })).toBe(items.map((i) => `<${String(i)}>`).join(''));
+    await kept.render('list', { items });
+    expect(rowReads()).toBe(1);
+    kept.clear();
+    await kept.render('list', { items });
+    expect(rowReads()).toBe(2);
+    const fresh = TemplateMustache.create('fresh').template({ isCached: false }).attach();
+    await fresh.render('list', { items });
+    await fresh.render('list', { items });
+    expect(rowReads()).toBe(4);
   });
 });
