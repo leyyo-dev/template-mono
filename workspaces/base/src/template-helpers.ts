@@ -48,6 +48,7 @@ export interface TemplateHelpers {
    * language: the language decides only how it is written, never the currency, which belongs to
    * the data (the user, 2026-11-13). The value as given when it is not a number.
    * @throws {DeveloperError} `leyyo.template.invalid-currency` without a currency code.
+   * @see ISO 4217
    */
   money(value: unknown, currency: string): string;
   /**
