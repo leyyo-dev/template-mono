@@ -11,3 +11,12 @@
   - Each one escapes HTML by default and gives the helpers of `TemplateHelpers` (`t`, `date`,
     `number`, `config`, `context`, `app`, `user`) and the added ones (`helpers.extras`, such as
     `source` of `@leyyo/template-sources`) in its own syntax.
+
+## Editor support (user, 2026-11-15)
+
+- [2][hot] Bring the editor features of `@leyyo/template` through `"leyyo": { "editor" }` of
+  leyyo/cli-mono (its todo [7]): complete template names in `render('…')` from the templates
+  folder and go to the `.mustache` file, warn on a missing one; check `{{field}}` of a template
+  against its `TemplateDataMap` entry and the helpers against `templateHelpers.names` and the
+  added ones; the same check as `leyyo template check` for the terminal and CI. Completion inside
+  the `.mustache` file needs a VS Code extension and an IntelliJ plugin; later.
