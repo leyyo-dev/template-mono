@@ -1,7 +1,7 @@
-import { afterEach, describe, test } from 'vitest';
+import { afterEach, describe, test, vi } from 'vitest';
 import { strict as assert } from 'node:assert';
-import { testMatch } from '@leyyo/core/testing';
-import { asl, defineAslRules, provider } from '@leyyo/core';
+import { testMatch, testTool } from '@leyyo/core/testing';
+import { asl, defineAslRules, Logger, provider } from '@leyyo/core';
 import { templateHelpers } from '@leyyo/template';
 import { TemplateMemory } from '@leyyo/template/testing';
 import { TemplateMustache } from '@leyyo/template-mustache';
@@ -74,6 +74,32 @@ describe('[1.1] sources', () => {
       .attach();
     assert.equal(await engine.render('x'), '[][]{"city":"Izmir"}["a","b"]');
   });
+
+  test('[1.1.4] an object source answers its own fields and class getters, never members every object has', async () => {
+    class ShopInfo {
+      readonly city = 'Izmir';
+      private readonly _names = ['Ac', 'me'];
+      get name(): string {
+        return this._names.join('');
+      }
+    }
+    templateSources.register('shop', new ShopInfo());
+    templateSources.register('plain', { name: 'B' });
+    for (const field of ['constructor', '__proto__', 'prototype', 'toString', 'hasOwnProperty']) {
+      assert.equal(templateSources.read(`shop:${field}`), '', field);
+      assert.equal(templateSources.read(`plain:${field}`), '', field);
+    }
+    assert.equal(templateSources.read('shop:name'), 'Acme');
+    assert.equal(templateSources.read('shop:city'), 'Izmir');
+    assert.equal(templateSources.read('plain:name'), 'B');
+    const engine = TemplateMustache.create().attach();
+    assert.equal(
+      await engine.renderText(
+        '[{{#source}}shop:constructor{{/source}}][{{#source}}shop:name{{/source}}]',
+      ),
+      '[][Acme]',
+    );
+  });
 });
 
 describe('[1.2] rules', () => {
@@ -143,6 +169,48 @@ describe('[1.2] rules', () => {
       () => templateSources.read('slow:name'),
       testMatch.error({ code: 'leyyo.template.invalid-source' }),
     );
+  });
+
+  test('[1.2.6] a source promise that rejects later is logged, never an unhandled rejection', async () => {
+    const warned: unknown[][] = [];
+    // `warn` is a getter of every logger; it answers a recorder for the test.
+    const loggers = Logger.prototype as unknown as Record<'warn', unknown>;
+    const spy = vi.spyOn(loggers, 'warn', 'get').mockReturnValue((...args: unknown[]) => {
+      warned.push(args);
+    });
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      let rejectLater: (e: unknown) => void = () => undefined;
+      templateSources.register(
+        'late',
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectLater = reject;
+          }),
+      );
+      assert.throws(
+        () => templateSources.read('late:name'),
+        testMatch.error({ code: 'leyyo.template.invalid-source' }),
+      );
+      const failure = new Error('the tenant service is down');
+      rejectLater(failure);
+      await testTool.settle(10);
+      assert.deepEqual(unhandled, []);
+      assert.deepEqual(warned, [
+        [
+          'a template source answered with a promise that rejected',
+          failure,
+          { key: 'late', field: 'name' },
+        ],
+      ]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+      spy.mockRestore();
+    }
   });
 });
 

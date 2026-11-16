@@ -32,6 +32,27 @@ export const MUSTACHE_HELPER_NAMES: readonly string[] = templateHelpers.names.fi
 const PLACEHOLDER = /\{\{\s*([\w$.]+)\s*\}\}/g;
 
 /**
+ * Names a template never reads, alone or as a segment of a dotted name: the machinery of every
+ * object (`constructor`, `prototype`, `__proto__`, `__defineGetter__`, ...), not its data.
+ */
+const FORBIDDEN_NAME = /^(?:__.*|constructor|prototype)$/;
+
+/**
+ * The lookup of Mustache without the machinery of objects: a template (which may come from a user,
+ * `renderText`) reads the data, never `{{constructor.constructor}}` or a section that calls
+ * `__defineGetter__` on the data. Nested sections keep it (`push`).
+ */
+class GuardedContext extends Mustache.Context {
+  override push(view: unknown): Mustache.Context {
+    return new GuardedContext(view, this);
+  }
+
+  override lookup(name: string): unknown {
+    return name.split('.').some((n) => FORBIDDEN_NAME.test(n)) ? undefined : super.lookup(name);
+  }
+}
+
+/**
  * The Mustache engine of the template area, on `mustache`: logic-less templates, the format of
  * the texts of leyyo/i18n-mono. `TemplateMustache.create().attach()`; templates are
  * `src/assets/templates/<name>.mustache`, partials (`{{> header}}`) found the same way (a kebab-case
@@ -58,6 +79,9 @@ const PLACEHOLDER = /\{\{\s*([\w$.]+)\s*\}\}/g;
  * The values inside a helper section reach the helper as they are; its output is escaped once,
  * like a value. `t`, `date`, `ago`, `number`, `money`, `config`, `context`, `app`, `user` and the added helpers are taken by
  * the helpers in the view; data never names a root key so.
+ *
+ * A template reads the data, never the machinery of objects: a name or a segment that is
+ * `constructor`, `prototype` or starts with `__` is empty (`{{order.constructor}}`).
  *
  * The engine parses and renders with a `Mustache.Writer` of its own, never the global one of
  * `mustache` (whose cache keeps every text it ever parsed): its parsed texts are kept in a cache of
@@ -154,7 +178,12 @@ export class TemplateMustache extends TemplateProvider<typeof Mustache> {
         // The helpers packages added (templateHelpers.extend), as sections like the built-in ones.
         ...Object.fromEntries([...helpers.extras].map(([n, f]) => [n, section(f)])),
       };
-      return this._writer.render(source, view, (partial) => this.partialOf(partial), { escape });
+      return this._writer.render(
+        source,
+        new GuardedContext(view),
+        (partial) => this.partialOf(partial),
+        { escape },
+      );
     };
   }
 

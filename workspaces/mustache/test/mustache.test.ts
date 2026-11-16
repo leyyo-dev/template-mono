@@ -357,3 +357,21 @@ describe('[1.12] bounded caches', () => {
     assert.equal(rowReads(), 4);
   });
 });
+
+describe('[1.13] object machinery', () => {
+  test('[1.13.1] a template never reads constructor, prototype or __ names, also in sections and dotted names', async () => {
+    const engine = TemplateMustache.create().template({ escape: 'none' }).attach();
+    const order: Record<string, unknown> = { id: 'o1', items: [{ name: 'a' }] };
+    const text = [
+      '[{{constructor}}]',
+      '[{{order.constructor.constructor}}]',
+      '[{{__proto__}}]',
+      '[{{order.__proto__}}]',
+      '[{{#order}}{{#__defineGetter__}}x{{/__defineGetter__}}{{/order}}]',
+      '[{{#order.items}}{{constructor.name}}{{prototype}}{{name}}{{/order.items}}]',
+      '[{{order.id}}]',
+    ].join('');
+    assert.equal(await engine.renderText(text, { order }), '[][][][][][a][o1]');
+    assert.equal(Object.getOwnPropertyNames(order).sort().join(','), 'id,items');
+  });
+});

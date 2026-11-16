@@ -1,5 +1,7 @@
-import { DeveloperError } from '@leyyo/core';
+import { DeveloperError, logger } from '@leyyo/core';
 import { templateHelpers } from '@leyyo/template';
+
+const log = logger.named('leyyo.template.TemplateSources');
 
 /**
  * Where a source key reads its fields: an object (a field is its property, a getter too), or a
@@ -25,9 +27,12 @@ export interface TemplateSources {
   register(key: string, source: TemplateSource): void;
   /**
    * The value of `key:field` as text: an empty text when the source has no such field, JSON for
-   * an object or a list. What the `source` helper writes.
+   * an object or a list. What the `source` helper writes. An object source answers its own
+   * properties and the getters of its class, never what every object has (`constructor`,
+   * `__proto__`, `toString`, ...).
    * @throws {DeveloperError} `leyyo.template.invalid-source` for a reference that is not
-   * `key:field` or a source that answers a promise; `leyyo.template.unknown-source` for a key
+   * `key:field` or a source that answers a promise (the promise is observed: a later rejection
+   * is logged at `warn`, never left unhandled); `leyyo.template.unknown-source` for a key
    * nothing registered.
    */
   read(reference: string): string;
@@ -39,6 +44,9 @@ export interface TemplateSources {
 
 /** A source key: kebab-case. */
 const KEY = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+
+/** Fields an object source never answers: they name the object's machinery, not its data. */
+const FORBIDDEN_FIELDS: ReadonlySet<string> = new Set(['constructor', '__proto__', 'prototype']);
 
 /** The name of the helper this package adds. */
 const HELPER = 'source';
@@ -129,8 +137,16 @@ class TemplateSourcesImpl implements TemplateSources {
     const value =
       typeof source === 'function'
         ? (source as (field: string) => unknown)(field)
-        : (source as Readonly<Record<string, unknown>>)[field];
+        : this._field(source, field);
     if (value instanceof Promise) {
+      // The render fails at once; the promise is observed so a later rejection is logged here
+      // instead of becoming an unhandled rejection (fatal under `handleUncaught`).
+      value.then(
+        () => undefined,
+        (e: unknown) => {
+          log.warn('a template source answered with a promise that rejected', e, { key, field });
+        },
+      );
       throw new DeveloperError(
         'leyyo.template.invalid-source',
         `The template source ${key} answers ${field} at once, not with a promise`,
@@ -143,6 +159,27 @@ class TemplateSourcesImpl implements TemplateSources {
       );
     }
     return templateHelpers.write(value);
+  }
+
+  /**
+   * A field of an object source: its own property or a getter of its class, never a member every
+   * object has (`constructor`, `__proto__`, `toString`, ...). The field comes from the template,
+   * which may be user-editable.
+   */
+  private _field(source: object, field: string): unknown {
+    if (FORBIDDEN_FIELDS.has(field)) {
+      return undefined;
+    }
+    for (
+      let owner: object | null = source;
+      owner !== null && owner !== Object.prototype;
+      owner = Object.getPrototypeOf(owner) as object | null
+    ) {
+      if (Object.hasOwn(owner, field)) {
+        return (source as Readonly<Record<string, unknown>>)[field];
+      }
+    }
+    return undefined;
   }
 
   $testReset(): void {
