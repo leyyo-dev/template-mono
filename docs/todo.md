@@ -20,3 +20,8 @@
   against its `TemplateDataMap` entry and the helpers against `templateHelpers.names` and the
   added ones; the same check as `leyyo template check` for the terminal and CI. Completion inside
   the `.mustache` file needs a VS Code extension and an IntelliJ plugin; later.
+
+## From the notes (user, 2026-11-17)
+
+- [3][low] Read `LEYYO_CLI_REQUEST` through the env of `@leyyo/core`, not `process.env`
+  (`template-cli.ts`, y:env.1.2).
