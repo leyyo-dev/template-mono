@@ -1,0 +1,181 @@
+# Use cases
+
+The reasons behind features, written down when they were decided, so the examples, the tutorials
+and the getting-started guide (Phase 6 of leyyo/common-mono's `docs/todo.md`) can tell the story
+behind each API. One section per feature: the situation, what NestJS does, what Leyyo offers and
+what it brings.
+
+## Templates that speak the caller's language
+
+**Situation.** An order confirmation goes out as a page and as an email, in the customer's
+language: its labels from the translations, its date and amount in the customer's locale, the
+support address from config, the customer's own name at the top.
+
+**In NestJS.** MVC renders through any Express view engine (`hbs`, `ejs`, `pug`), and works well.
+Translations, locale-aware dates and money, config values and the caller's identity are helpers
+each team registers per engine, and the language of the call comes from nestjs-i18n if at all.
+
+**What Leyyo offers.** The template area of `@leyyo/template` gives every engine the same helpers
+in its own syntax: `t` (a text of the language files), `date`, `ago`, `number`, `money`, `config`
+(never a `@Secret()` field), `context`, `app` and `user`. They follow the call's locale
+(`callLanguage.locale` of `@leyyo/core`).
+
+```mustache
+<h1>{{#t}}acme.orders.Order:title{{/t}}</h1>
+<p>{{#date}}{{order.createdAt}}{{/date}}</p>
+<p>{{#money}}{{order.total}} {{order.currency}}{{/money}}</p>
+<p>{{#config}}acme.shop.ShopConfig:supportEmail{{/config}}</p>
+```
+
+```ts
+const engine = TemplateMustache.create().attach();
+const html = await engine.render('order-detail', { order });
+```
+
+**What it brings.**
+
+- One set of helpers for pages, emails, messages and generated files, the same in every engine.
+- Dates, numbers and money in the caller's locale with no code in the template.
+- The currency comes with the data, never from the language; a secret config field can never be
+  written.
+
+**Why it is shaped this way.** A text of `t` is plain text: its placeholders are filled once from
+the data and the whole text is escaped once; it is never rendered as a template. `{{#user}}name`
+writes the caller's own name from the claims of the call; a name is personal data, so only the
+caller's own page shows it and it is never logged (decided 2026-11-13).
+
+## Template data checked when the code compiles
+
+**Situation.** Someone renames `order.total` to `order.amount` in the DTO; the email template
+renders an empty amount for weeks before anyone notices.
+
+**In NestJS.** `res.render('order', data)` takes any object; the view engine finds a missing field
+at runtime, if ever.
+
+**What Leyyo offers.** The application writes the data of each template by its name in
+`TemplateDataMap`; `render` and `renderSync` then require that type for that name.
+
+```ts
+declare module '@leyyo/template' {
+  interface TemplateDataMap {
+    'order-detail': OrderDetailData;
+  }
+}
+
+await engine.render('order-detail', { order }); // a wrong shape does not compile
+```
+
+**What it brings.**
+
+- A wrong or missing data field is a compile error, not an empty line in a customer's email.
+- A name not written in the map still takes any data, so the map can grow template by template.
+
+## Templates that cannot run code or grow without end (2026-11-10)
+
+**Situation.** Templates are edited by people who are not developers, and some texts come from a
+database. A template must never reach the machinery of objects or run code, and a long-running
+process must not keep every text it ever parsed.
+
+**In NestJS.** Any Express view engine can be used, EJS and Eta among them, whose templates run any
+JavaScript; the global writer of the `mustache` library caches every text it ever parsed; partial
+names and caches are the team's own concern.
+
+**What Leyyo offers.** EJS and Eta are left out on purpose: their templates run any JavaScript. The
+Mustache engine reads data only: a name or segment that is `constructor`, `prototype` or starts
+with `__` is empty. A partial is a kebab-case name, never `..` or an absolute path; a missing one
+fails the rendering with `TemplateRenderError` instead of rendering empty. Every cache of an engine
+(compiled templates, partials, parsed texts) has a limit (`TEMPLATE_MAX_CACHED`, 1000), the least
+recently used evicted first.
+
+```ts
+TemplateMustache.create().template({ maxCached: 500, escape: 'html' }).attach();
+```
+
+**What it brings.**
+
+- A template gets only the data it is given.
+- `renderText` over texts from a database cannot grow the memory of the process.
+- Values are escaped as HTML by default; `escape: 'none'` is a visible decision for plain-text
+  bodies.
+
+## The application's own values in every template
+
+**Situation.** Every page and email of a multi-tenant shop shows the tenant's name and logo,
+resolved for the current call.
+
+**In NestJS.** Each controller adds the tenant to its view data, or a global middleware writes it
+into `res.locals`.
+
+**What Leyyo offers.** `@leyyo/template-sources` adds a `source` helper to every engine: the
+application registers its sources once at startup, by key, as a function or an object, and a
+template reads `key:field`. A source runs in the call's context, so it answers for that call.
+
+```ts
+templateSources.register('tenant', (field) => tenantService.field(field));
+```
+
+```mustache
+<h1>{{#source}}tenant:name{{/source}}</h1>
+```
+
+**What it brings.**
+
+- No view data repeated in every controller.
+- An application without such values never installs the package (thin core, growing edges).
+- Keys are checked: never a helper's name, registered once, never after the first render.
+
+## Previewing a template from the command line
+
+**Situation.** A designer changes an email template and wants to see it in Turkish with sample
+data, without starting the service and its databases.
+
+**In NestJS.** The service is started and the email is triggered, or a script renders it by hand.
+
+**What Leyyo offers.** `leyyo template preview <name> [--data <file.json>] [--lang <code>]
+[--engine <tech>] [--out <file>]` renders a template of the project from `src/assets` with the
+project's engine package and texts, in the language given; nothing of the application starts.
+
+```text
+leyyo template preview order-detail --data samples/order.json --lang tr --out order.html
+```
+
+**What it brings.**
+
+- A template is checked in seconds, in every language.
+- No build is needed: it reads the sources.
+
+## More engines (planned, template [1])
+
+**Situation.** A team moving from NestJS has `hbs` templates; another wants layouts and macros; a
+third has templates edited by marketing.
+
+**In NestJS.** Every Express view engine works today; Leyyo has only Mustache so far.
+
+**What Leyyo plans.** Further engines as providers of the template area, in this order:
+`@leyyo/template-nunjucks` (layouts, macros, filters), `@leyyo/template-handlebars` (the `hbs`
+templates of NestJS projects move as they are), `@leyyo/template-liquid` (templates edited by
+non-developers), `@leyyo/template-pug`. Each escapes HTML by default and gives the same helpers in
+its own syntax. Not available yet.
+
+**What it will bring.**
+
+- A move from NestJS keeps its templates.
+- The same helpers, sources and limits whatever the engine.
+
+## Editor support for templates (planned, template [2])
+
+**Situation.** A developer types `render('order-detial')` or `{{order.amout}}` and finds out at
+runtime.
+
+**In NestJS.** Editors know nothing of the link between a `render` call, its view file and its
+data.
+
+**What Leyyo plans.** Through the editor settings of leyyo/cli-mono: template names completed in
+`render('…')` from the templates folder, a jump to the `.mustache` file, a warning for a missing
+one; `{{field}}` checked against the template's `TemplateDataMap` entry and the helpers against
+`templateHelpers.names`; the same check as `leyyo template check` for the terminal and CI. Not
+available yet.
+
+**What it will bring.**
+
+- Template mistakes found in the editor and in CI, not by a customer.
