@@ -147,9 +147,9 @@ describe('[2.2] helpers', () => {
 
 @Config('acme.shop.ShopConfig', { prefix: 'SHOP' })
 class ShopConfig {
-  @Field('text') supportEmail = 'help@acme.test';
-  @Field('List<text>') languages: string[] = ['en', 'tr'];
-  @Field('text') @Secret() apiKey = 'k-123';
+  @Field('leyyo.core.PlainText') supportEmail = 'help@acme.test';
+  @Field('List<leyyo.core.PlainText>') languages: string[] = ['en', 'tr'];
+  @Field('leyyo.core.PlainText') @Secret() apiKey = 'k-123';
 }
 
 describe('[2.3] config', () => {
@@ -184,9 +184,9 @@ describe('[2.3] config', () => {
 const shopCtx = defineAslRules<{ tenantName: string; email: string; plan: string }>(
   'acme.shop.Ctx',
   {
-    tenantName: { type: 'text', render: true },
-    email: { type: 'text', pii: true },
-    plan: { type: 'text', default: 'free', render: true },
+    tenantName: { type: 'leyyo.core.PlainText', render: true },
+    email: { type: 'leyyo.core.PlainText', pii: true },
+    plan: { type: 'leyyo.core.PlainText', default: 'free', render: true },
   },
 );
 

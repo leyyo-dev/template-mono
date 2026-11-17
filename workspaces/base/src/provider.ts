@@ -196,7 +196,11 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
    * refused or missing (`partial` names it).
    */
   renderText(source: string, data: TemplateData = {}): Promise<string> {
-    return this._run('(text)', () => this.compile(source, '(text)'), data);
+    return this._run(
+      '(leyyo.core.PlainText)',
+      () => this.compile(source, '(leyyo.core.PlainText)'),
+      data,
+    );
   }
 
   /**

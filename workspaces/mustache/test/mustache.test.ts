@@ -211,7 +211,7 @@ describe('[1.8] partials', () => {
       const e: unknown = await engine.renderText(`a{{> ${name}}}b`).catch((x: unknown) => x);
       assert.ok(e instanceof TemplateRenderError);
       testMatch.like(e.params, {
-        template: '(text)',
+        template: '(leyyo.core.PlainText)',
         partial: name,
       });
     }
