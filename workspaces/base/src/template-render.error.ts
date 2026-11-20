@@ -1,5 +1,5 @@
 import { ErrorDef, InternalServerError } from '@leyyo/core';
-import { FQN } from './fqn.ts';
+import { FQN } from './namespace.ts';
 
 /**
  * A template that compiled could not be rendered with the data it was given (a helper failed, a

@@ -17,7 +17,7 @@ a CI runs needs it.
 
 English, JSDoc on every export, `.ts` extensions in relative imports, `import type`, full
 strictness, no `any`, standard TC39 decorators, `@leyyo/core` imported first. FQNs come from each
-package's `src/fqn.ts` (`FQN.of('X')`, prefix `leyyo.template`), made with `leyyo g fqn leyyo.template -w base`.
+package's `src/namespace.ts` (`FQN.of('X')`, prefix `leyyo.template`), made with `leyyo g fqn leyyo.template -w base`.
 
 ## Tests
 
