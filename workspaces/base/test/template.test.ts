@@ -103,16 +103,16 @@ describe('[2.1] rendering', () => {
 describe('[2.2] helpers', () => {
   test('[2.2.1] texts come in the language of the call; a missing one shows its key', async () => {
     appWith({
-      'i18n/en.json': JSON.stringify({ 'acme.orders.Order': { title: 'Order {{no}}' } }),
-      'i18n/tr.json': JSON.stringify({ 'acme.orders.Order': { title: 'Sipariş {{no}}' } }),
+      'i18n/en.json': JSON.stringify({ 'velo.orders.Order': { title: 'Order {{no}}' } }),
+      'i18n/tr.json': JSON.stringify({ 'velo.orders.Order': { title: 'Sipariş {{no}}' } }),
     });
     texts.load();
     const engine = TemplateMemory.create()
-      .templates({ h: '{{t acme.orders.Order:title}}' })
+      .templates({ h: '{{t velo.orders.Order:title}}' })
       .attach();
-    assert.equal(templateHelpers.t('acme.orders.Order', 'title', { no: 7 }), 'Order 7');
-    assert.equal(templateHelpers.t('acme.orders.Order', 'none'), 'none');
-    assert.equal(templateHelpers.text('acme.orders.Order:title'), 'Order {{no}}');
+    assert.equal(templateHelpers.t('velo.orders.Order', 'title', { no: 7 }), 'Order 7');
+    assert.equal(templateHelpers.t('velo.orders.Order', 'none'), 'none');
+    assert.equal(templateHelpers.text('velo.orders.Order:title'), 'Order {{no}}');
     await asl.run('app', async () => {
       callLanguage.set('tr');
       assert.equal(await engine.render('h'), 'Sipariş {{no}}');
@@ -145,7 +145,7 @@ describe('[2.2] helpers', () => {
   });
 });
 
-@Config('acme.shop.ShopConfig', { prefix: 'SHOP' })
+@Config('velo.shop.ShopConfig', { prefix: 'SHOP' })
 class ShopConfig {
   @Field('leyyo.core.PlainText') supportEmail = 'help@acme.test';
   @Field('List<leyyo.core.PlainText>') languages: string[] = ['en', 'tr'];
@@ -160,18 +160,18 @@ describe('[2.3] config', () => {
   test('[2.3.1] a value of the config that is not secret; a secret one never', async () => {
     assert.equal(ShopConfig.name, 'ShopConfig');
     config.load({ sources: [testTool.source()] });
-    assert.equal(templateHelpers.config('acme.shop.ShopConfig:supportEmail'), 'help@acme.test');
-    assert.equal(templateHelpers.config('acme.shop.ShopConfig:languages'), '["en","tr"]');
+    assert.equal(templateHelpers.config('velo.shop.ShopConfig:supportEmail'), 'help@acme.test');
+    assert.equal(templateHelpers.config('velo.shop.ShopConfig:languages'), '["en","tr"]');
     const engine = TemplateMemory.create()
-      .templates({ footer: 'Write to {{config acme.shop.ShopConfig:supportEmail}}' })
+      .templates({ footer: 'Write to {{config velo.shop.ShopConfig:supportEmail}}' })
       .attach();
     assert.equal(await engine.render('footer'), 'Write to help@acme.test');
     assert.equal(
-      testTool.codeOf(() => templateHelpers.config('acme.shop.ShopConfig:apiKey')),
+      testTool.codeOf(() => templateHelpers.config('velo.shop.ShopConfig:apiKey')),
       'leyyo.template.secret-config',
     );
     assert.equal(
-      testTool.codeOf(() => templateHelpers.config('acme.shop.ShopConfig:missing')),
+      testTool.codeOf(() => templateHelpers.config('velo.shop.ShopConfig:missing')),
       'leyyo.template.invalid-config',
     );
     assert.equal(
@@ -182,7 +182,7 @@ describe('[2.3] config', () => {
 });
 
 const shopCtx = defineAslRules<{ tenantName: string; email: string; plan: string }>(
-  'acme.shop.Ctx',
+  'velo.shop.Ctx',
   {
     tenantName: { type: 'leyyo.core.PlainText', render: true },
     email: { type: 'leyyo.core.PlainText', pii: true },
@@ -194,7 +194,7 @@ describe('[2.4] context and app', () => {
   test('[2.4.1] the correlation id, the language and fields marked render; no other field', async () => {
     const engine = TemplateMemory.create()
       .templates({
-        head: '{{context acme.shop.Ctx.tenantName}}/{{context acme.shop.Ctx.plan}}/{{context correlationId}}/{{context language}}',
+        head: '{{context velo.shop.Ctx.tenantName}}/{{context velo.shop.Ctx.plan}}/{{context correlationId}}/{{context language}}',
       })
       .attach();
     await asl.run(
@@ -205,15 +205,15 @@ describe('[2.4] context and app', () => {
         callLanguage.set('tr');
         assert.equal(await engine.render('head'), 'Acme/free/c-1/tr');
         assert.throws(
-          () => templateHelpers.context('acme.shop.Ctx.email'),
+          () => templateHelpers.context('velo.shop.Ctx.email'),
           testMatch.error({ code: 'leyyo.template.invalid-context' }),
         );
       },
       { correlationId: 'c-1' },
     );
-    assert.equal(templateHelpers.context('acme.shop.Ctx.tenantName'), '');
+    assert.equal(templateHelpers.context('velo.shop.Ctx.tenantName'), '');
     assert.throws(
-      () => templateHelpers.context('acme.shop.Nothing'),
+      () => templateHelpers.context('velo.shop.Nothing'),
       testMatch.error({ code: 'leyyo.template.invalid-context' }),
     );
   });

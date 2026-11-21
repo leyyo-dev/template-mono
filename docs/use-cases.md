@@ -21,10 +21,10 @@ in its own syntax: `t` (a text of the language files), `date`, `ago`, `number`, 
 (`callLanguage.locale` of `@leyyo/core`).
 
 ```mustache
-<h1>{{#t}}acme.orders.Order:title{{/t}}</h1>
+<h1>{{#t}}velo.orders.Order:title{{/t}}</h1>
 <p>{{#date}}{{order.createdAt}}{{/date}}</p>
 <p>{{#money}}{{order.total}} {{order.currency}}{{/money}}</p>
-<p>{{#config}}acme.shop.ShopConfig:supportEmail{{/config}}</p>
+<p>{{#config}}velo.shop.ShopConfig:supportEmail{{/config}}</p>
 ```
 
 ```ts

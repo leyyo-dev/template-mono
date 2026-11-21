@@ -60,10 +60,10 @@ describe('[1.1] Mustache', () => {
 
   test('[1.1.2] the helpers: texts in the language of the call, dates and numbers', async () => {
     appWith({
-      'i18n/en.json': JSON.stringify({ 'acme.orders.Order': { status: 'Status <new>' } }),
-      'i18n/tr.json': JSON.stringify({ 'acme.orders.Order': { status: 'Durum' } }),
+      'i18n/en.json': JSON.stringify({ 'velo.orders.Order': { status: 'Status <new>' } }),
+      'i18n/tr.json': JSON.stringify({ 'velo.orders.Order': { status: 'Durum' } }),
       'templates/line.mustache':
-        '{{#t}}acme.orders.Order:status{{/t}}|{{#date}}{{at}}{{/date}}|{{#number}}{{total}}{{/number}}',
+        '{{#t}}velo.orders.Order:status{{/t}}|{{#date}}{{at}}{{/date}}|{{#number}}{{total}}{{/number}}',
     });
     texts.load();
     const engine = TemplateMustache.create().attach();
@@ -158,12 +158,12 @@ describe('[1.5] texts with placeholders', () => {
   test('[1.5.1] a text fills its placeholders from the data where it stands, escaped', async () => {
     appWith({
       'i18n/en.json': JSON.stringify({
-        'acme.orders.Order': { greeting: 'Hello {{name}}, <b>{{count}}</b> orders' },
+        'velo.orders.Order': { greeting: 'Hello {{name}}, <b>{{count}}</b> orders' },
       }),
     });
     texts.load();
     const engine = TemplateMustache.create().attach();
-    const source = '{{#customer}}{{#t}}acme.orders.Order:greeting{{/t}}{{/customer}}';
+    const source = '{{#customer}}{{#t}}velo.orders.Order:greeting{{/t}}{{/customer}}';
     assert.equal(
       await engine.renderText(source, { customer: { name: '<Ada>', count: 3 } }),
       'Hello &lt;Ada&gt;, &lt;b&gt;3&lt;&#x2F;b&gt; orders',
@@ -259,7 +259,7 @@ describe('[1.9] texts are never templates', () => {
   test('[1.9.1] Mustache tags in a text are written as text, escaped; placeholders filled once', async () => {
     appWith({
       'i18n/en.json': JSON.stringify({
-        'acme.orders.Order': {
+        'velo.orders.Order': {
           raw: 'Hi {{#open}}{{/close}} {{ name }}',
           triple: 'Hi {{{name}}}',
         },
@@ -268,11 +268,11 @@ describe('[1.9] texts are never templates', () => {
     texts.load();
     const engine = TemplateMustache.create().attach();
     assert.equal(
-      await engine.renderText('{{#t}}acme.orders.Order:raw{{/t}}', { name: '{{x}}<b>', x: 'no' }),
+      await engine.renderText('{{#t}}velo.orders.Order:raw{{/t}}', { name: '{{x}}<b>', x: 'no' }),
       'Hi {{#open}}{{&#x2F;close}} {{x}}&lt;b&gt;',
     );
     assert.equal(
-      await engine.renderText('{{#t}}acme.orders.Order:triple{{/t}}', { name: '<b>' }),
+      await engine.renderText('{{#t}}velo.orders.Order:triple{{/t}}', { name: '<b>' }),
       'Hi {&lt;b&gt;}',
     );
   });

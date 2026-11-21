@@ -59,7 +59,7 @@ class GuardedContext extends Mustache.Context {
  * name, never `..` or an absolute path; a missing or refused one is `TemplateRenderError`).
  * `{{value}}` is escaped as HTML (unless `.template({ escape: 'none' })`), `{{{value}}}` written
  * as it is. The helpers of Leyyo are sections:
- * - `{{#t}}acme.orders.Order:status{{/t}}`: a text in the caller's language (`root:key`); its
+ * - `{{#t}}velo.orders.Order:status{{/t}}`: a text in the caller's language (`root:key`); its
  *   placeholders (`Hello {{name}}`) are filled once from the data where the section stands; the
  *   text is plain text, never rendered as Mustache (`{{#x}}` stays as written, no value is
  *   written unescaped);
@@ -70,7 +70,7 @@ class GuardedContext extends Mustache.Context {
  * - `{{#money}}{{order.total}} {{order.currency}}{{/money}}`: an amount in its currency (the
  *   code comes with the data, never from the language);
  * - `{{#context}}correlationId{{/context}}`, `{{#app}}version{{/app}}`: the call and the application;
- * - `{{#config}}acme.shop.ShopConfig:supportEmail{{/config}}`: a config value that is not secret;
+ * - `{{#config}}velo.shop.ShopConfig:supportEmail{{/config}}`: a config value that is not secret;
  * - `{{#user}}name{{/user}}`: the caller's own name, from the claims of the call (empty for an
  *   anonymous call);
  * - `{{#name}}argument{{/name}}`: a helper a package added with `templateHelpers.extend`

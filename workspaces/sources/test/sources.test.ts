@@ -14,7 +14,7 @@ afterEach(() => {
   templateHelpers.$testReset();
 });
 
-const tenantCtx = defineAslRules('acme.shop.TenantCtx', {
+const tenantCtx = defineAslRules('velo.shop.TenantCtx', {
   tenantId: { type: 'leyyo.core.PlainText' },
 });
 

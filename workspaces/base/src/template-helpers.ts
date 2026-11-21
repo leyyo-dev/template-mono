@@ -27,7 +27,7 @@ export interface TemplateHelpers {
    * language, filled with `params`; the key itself when there is none, so a missing text shows.
    */
   t(root: string, key: string, params?: Readonly<Record<string, unknown>>): string;
-  /** The same by one reference, `root:key` (`acme.orders.Order:property.total`), for engines whose helpers take one text. */
+  /** The same by one reference, `root:key` (`velo.orders.Order:property.total`), for engines whose helpers take one text. */
   text(reference: string): string;
   /**
    * A date (an ISO text, as answers keep them, or a `Date`) in the caller's language; `medium`
@@ -52,7 +52,7 @@ export interface TemplateHelpers {
    */
   money(value: unknown, currency: string): string;
   /**
-   * A value of the config by `section:field` (`acme.shop.ShopConfig:supportEmail`, the FQN of the
+   * A value of the config by `section:field` (`velo.shop.ShopConfig:supportEmail`, the FQN of the
    * section): a field marked `@Secret()` is never given (the user, 2026-11-13). An object or a
    * list is written as JSON, a missing value as an empty text.
    * @throws {DeveloperError} `leyyo.template.invalid-config` for a reference that names no
@@ -62,7 +62,7 @@ export interface TemplateHelpers {
   /**
    * A value of the running call's context: `correlationId`, `language`, `locale` (the full locale,
    * `callLanguage.locale`), or a field declared with
-   * `render: true` in `defineAslRules` (`acme.shop.Ctx.tenantName`, the FQN of the rule set and the
+   * `render: true` in `defineAslRules` (`velo.shop.Ctx.tenantName`, the FQN of the rule set and the
    * field; the user, 2026-11-10); an empty text outside a call or when the call has none. A field
    * without `render` is never given (and `render` never goes with `pii`). Objects are JSON.
    * @throws {DeveloperError} `leyyo.template.invalid-context` for a name that is no such field.
@@ -281,7 +281,7 @@ class TemplateHelpersImpl implements TemplateHelpers {
         {
           reference,
           hint: 'The config helper reads one field of a config section, the section by its FQN.',
-          fix: 'Name a field of a section: {{#config}}acme.shop.ShopConfig:supportEmail{{/config}}.',
+          fix: 'Name a field of a section: {{#config}}velo.shop.ShopConfig:supportEmail{{/config}}.',
         },
       );
     }
@@ -318,7 +318,7 @@ class TemplateHelpersImpl implements TemplateHelpers {
         {
           reference,
           hint: 'A context field reaches templates only when its declaration says so: render: true in defineAslRules (never with pii).',
-          fix: "Mark the field: defineAslRules('acme.shop.Ctx', { tenantName: { type: 'text', render: true } }), then {{#context}}acme.shop.Ctx.tenantName{{/context}}.",
+          fix: "Mark the field: defineAslRules('velo.shop.Ctx', { tenantName: { type: 'text', render: true } }), then {{#context}}velo.shop.Ctx.tenantName{{/context}}.",
         },
       );
     }

@@ -34,9 +34,9 @@ const memory = (): Promise<Readonly<Record<string, unknown>>> =>
 describe('[3.1] preview', () => {
   test('[3.1.1] renders a template of src/assets with the data file, in the language given', async () => {
     const root = projectWith(['@leyyo/template-mustache'], {
-      'src/assets/templates/hello.html': '{{t acme.shop.Mail:hello}} {{user.name}}',
-      'src/assets/i18n/en.json': JSON.stringify({ 'acme.shop.Mail': { hello: 'Hello' } }),
-      'src/assets/i18n/tr.json': JSON.stringify({ 'acme.shop.Mail': { hello: 'Merhaba' } }),
+      'src/assets/templates/hello.html': '{{t velo.shop.Mail:hello}} {{user.name}}',
+      'src/assets/i18n/en.json': JSON.stringify({ 'velo.shop.Mail': { hello: 'Hello' } }),
+      'src/assets/i18n/tr.json': JSON.stringify({ 'velo.shop.Mail': { hello: 'Merhaba' } }),
       'user.json': JSON.stringify({ user: { name: '<Ada>' } }),
     });
     const tr = request('preview', 'hello', '--data', 'user.json', '--lang=tr', '--out', 'x.html');
