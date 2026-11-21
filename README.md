@@ -20,6 +20,13 @@
 <!-- banner:end -->
 <!-- prettier-ignore-end -->
 
+🟩 leyyo
+🟩 monorepo
+
+🟦 typescript
+
+🟥 x-monorepo
+
 # @leyyo/template-mono
 
 The template area of Leyyo and its engines as providers: pages, email bodies, messages and generated files from templates
