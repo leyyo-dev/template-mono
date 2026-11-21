@@ -173,28 +173,33 @@ const USER_NAME_CLAIMS: readonly string[] = ['name', 'preferred_username'];
 
 /** The FQN of `@Secret`, as the pipes of a field name it. */
 const SECRET = 'leyyo.core.Secret';
-
 /** Whether a template has rendered: the provider starts it, the helpers close to extensions. */
-class TemplateRun {
+export interface TemplateRun {
+  readonly hasStarted: boolean;
+  /** Marks that a template renders; the provider calls it before every render. */
+  start(): void;
+  /** As before the first render; `templateHelpers.$testReset()` calls it. */
+  reset(): void;
+}
+
+class TemplateRunImpl implements TemplateRun {
   private _hasStarted = false;
 
   get hasStarted(): boolean {
     return this._hasStarted;
   }
 
-  /** Marks that a template renders; the provider calls it before every render. */
   start(): void {
     this._hasStarted = true;
   }
 
-  /** As before the first render; `templateHelpers.$testReset()` calls it. */
   reset(): void {
     this._hasStarted = false;
   }
 }
 
 /** The render state of the package; never exported from it. */
-export const templateRun = new TemplateRun();
+export const templateRun: TemplateRun = new TemplateRunImpl();
 
 class TemplateHelpersImpl implements TemplateHelpers {
   private readonly _app = new Map<string, string | number | boolean>();
