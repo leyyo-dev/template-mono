@@ -38,8 +38,8 @@ function appWith(files: Readonly<Record<string, string>>): string {
   return dir;
 }
 
-describe('[2.1] rendering', () => {
-  test('[2.1.1] renders a template of the code or of the assets, escaping HTML by default', async () => {
+describe('rendering', () => {
+  test('[template-t18] renders a template of the code or of the assets, escaping HTML by default', async () => {
     appWith({ 'templates/order-detail.html': '<h1>{{order.title}}</h1>{{{order.note}}}' });
     const engine = TemplateMemory.create().templates({ greeting: 'Hello {{name}}' }).attach();
     assert.equal(await engine.render('greeting', { name: '<Ada>' }), 'Hello &lt;Ada&gt;');
@@ -53,7 +53,7 @@ describe('[2.1] rendering', () => {
     );
   });
 
-  test('[2.1.2] escape none writes the values as they are', async () => {
+  test('[template-t19] escape none writes the values as they are', async () => {
     const engine = TemplateMemory.create('plain')
       .template({ escape: 'none' })
       .templates({ body: 'Hi {{name}}' })
@@ -62,7 +62,7 @@ describe('[2.1] rendering', () => {
     assert.equal(await engine.renderText('{{a}}+{{b}}', { a: 1, b: 2 }), '1+2');
   });
 
-  test('[2.1.3] a wrong name, a missing template or a wrong option is a developer error', async () => {
+  test('[template-t20] a wrong name, a missing template or a wrong option is a developer error', async () => {
     appWith({});
     const engine = TemplateMemory.create().attach();
     assert.equal(
@@ -79,7 +79,7 @@ describe('[2.1] rendering', () => {
     );
   });
 
-  test('[2.1.4] a template that fails with its data is a TemplateRenderError', async () => {
+  test('[template-t21] a template that fails with its data is a TemplateRenderError', async () => {
     const engine = TemplateMemory.create().templates({ x: '{{a}}' }).attach();
     const data = {
       get a(): string {
@@ -89,7 +89,7 @@ describe('[2.1] rendering', () => {
     await assert.rejects(engine.render('x', data), TemplateRenderError);
   });
 
-  test('[2.1.5] a compiled template is kept; clear reads the file again', async () => {
+  test('[template-t22] a compiled template is kept; clear reads the file again', async () => {
     const dir = appWith({ 'templates/page.html': 'one' });
     const engine = TemplateMemory.create().attach();
     assert.equal(await engine.render('page'), 'one');
@@ -100,8 +100,8 @@ describe('[2.1] rendering', () => {
   });
 });
 
-describe('[2.2] helpers', () => {
-  test('[2.2.1] texts come in the language of the call; a missing one shows its key', async () => {
+describe('helpers', () => {
+  test('[template-t23] texts come in the language of the call; a missing one shows its key', async () => {
     appWith({
       'i18n/en.json': JSON.stringify({ 'velo.orders.Order': { title: 'Order {{no}}' } }),
       'i18n/tr.json': JSON.stringify({ 'velo.orders.Order': { title: 'Sipariş {{no}}' } }),
@@ -119,14 +119,14 @@ describe('[2.2] helpers', () => {
     });
   });
 
-  test('[2.2.2] dates and numbers in the language of the call; other values as given', () => {
+  test('[template-t24] dates and numbers in the language of the call; other values as given', () => {
     assert.equal(templateHelpers.number(1234.5), '1,234.5');
     assert.equal(templateHelpers.date('2026-11-13T10:00:00Z'), 'Nov 13, 2026');
     assert.equal(templateHelpers.date('not a date'), 'not a date');
     assert.equal(templateHelpers.number('x'), 'x');
   });
 
-  test('[2.2.3] formats follow the locale a locale package set; the language stays apart', async () => {
+  test('[template-t25] formats follow the locale a locale package set; the language stays apart', async () => {
     const engine = TemplateMemory.create()
       .templates({ l: '{{context language}}/{{context locale}}' })
       .attach();
@@ -152,12 +152,12 @@ class ShopConfig {
   @Field('leyyo.core.PlainText') @Secret() apiKey = 'k-123';
 }
 
-describe('[2.3] config', () => {
+describe('config', () => {
   afterEach(() => {
     config.$testReset();
   });
 
-  test('[2.3.1] a value of the config that is not secret; a secret one never', async () => {
+  test('[template-t26] a value of the config that is not secret; a secret one never', async () => {
     assert.equal(ShopConfig.name, 'ShopConfig');
     config.load({ sources: [testTool.source()] });
     assert.equal(templateHelpers.config('velo.shop.ShopConfig:supportEmail'), 'help@acme.test');
@@ -190,8 +190,8 @@ const shopCtx = defineAslRules<{ tenantName: string; email: string; plan: string
   },
 );
 
-describe('[2.4] context and app', () => {
-  test('[2.4.1] the correlation id, the language and fields marked render; no other field', async () => {
+describe('context and app', () => {
+  test('[template-t27] the correlation id, the language and fields marked render; no other field', async () => {
     const engine = TemplateMemory.create()
       .templates({
         head: '{{context velo.shop.Ctx.tenantName}}/{{context velo.shop.Ctx.plan}}/{{context correlationId}}/{{context language}}',
@@ -218,7 +218,7 @@ describe('[2.4] context and app', () => {
     );
   });
 
-  test('[2.4.2] what the application says of itself and gives at startup; nothing of the host', async () => {
+  test('[template-t28] what the application says of itself and gives at startup; nothing of the host', async () => {
     const engine = TemplateMemory.create()
       .templates({ foot: 'v{{app version}} {{app environment}}' })
       .attach();
@@ -253,8 +253,8 @@ declare module '@leyyo/template' {
   }
 }
 
-describe('[2.5] data by name', () => {
-  test('[2.5.1] a name of TemplateDataMap needs its data; another name any data', async () => {
+describe('data by name', () => {
+  test('[template-t29] a name of TemplateDataMap needs its data; another name any data', async () => {
     const engine = TemplateMemory.create()
       .templates({ invoice: 'No {{invoice.no}}', other: 'x' })
       .attach();
@@ -267,8 +267,8 @@ describe('[2.5] data by name', () => {
   });
 });
 
-describe('[2.6] at once', () => {
-  test('[2.6.1] renderSync answers the text or throws the same errors', () => {
+describe('at once', () => {
+  test('[template-t30] renderSync answers the text or throws the same errors', () => {
     const engine = TemplateMemory.create().templates({ hi: 'Hi {{name}}' }).attach();
     assert.equal(engine.renderSync('hi', { name: '<A>' }), 'Hi &lt;A&gt;');
     assert.throws(
@@ -284,8 +284,8 @@ describe('[2.6] at once', () => {
   });
 });
 
-describe('[2.7] user', () => {
-  test('[2.7.1] the name from the first claim that holds a text; empty when anonymous or outside a call', async () => {
+describe('user', () => {
+  test('[template-t31] the name from the first claim that holds a text; empty when anonymous or outside a call', async () => {
     const engine = TemplateMemory.create().templates({ hi: 'Hi {{user name}}' }).attach();
     await asl.run('http', async () => {
       asl.set(AUTH_CLAIMS, { sub: 'u-1', name: ' ', preferred_username: 'ada<' });
@@ -301,7 +301,7 @@ describe('[2.7] user', () => {
     assert.equal(templateHelpers.user('name'), '');
   });
 
-  test('[2.7.2] the claims of the name are set at startup; other fields and the value stay out of errors', () => {
+  test('[template-t32] the claims of the name are set at startup; other fields and the value stay out of errors', () => {
     templateHelpers.setUserNameClaims(['display_name', 'name']);
     asl.run('http', () => {
       asl.set(AUTH_CLAIMS, { name: 'Ada', display_name: 'Countess' });
@@ -325,8 +325,8 @@ describe('[2.7] user', () => {
   });
 });
 
-describe('[2.8] added helpers', () => {
-  test('[2.8.1] a helper of extend renders in the memory engine like a built-in one, escaped', async () => {
+describe('added helpers', () => {
+  test('[template-t33] a helper of extend renders in the memory engine like a built-in one, escaped', async () => {
     templateHelpers.extend('shout', (argument) => `${argument.toUpperCase()}<!>`);
     assert.equal(templateHelpers.extras.has('shout'), true);
     const engine = TemplateMemory.create()
@@ -336,7 +336,7 @@ describe('[2.8] added helpers', () => {
     assert.equal(templateHelpers.hasRendered, true);
   });
 
-  test('[2.8.2] a name is kebab-case or camelCase, never a built-in or a taken one', () => {
+  test('[template-t34] a name is kebab-case or camelCase, never a built-in or a taken one', () => {
     templateHelpers.extend('my-helper', (a) => a);
     templateHelpers.extend('myHelper', (a) => a);
     for (const name of ['My', 'my_helper', 'my-', '', '1x']) {
@@ -357,7 +357,7 @@ describe('[2.8] added helpers', () => {
     }
   });
 
-  test('[2.8.3] no helper is added once a template has rendered', () => {
+  test('[template-t35] no helper is added once a template has rendered', () => {
     TemplateMemory.create().templates({ x: 'x' }).attach().renderSync('x');
     assert.throws(
       () => {
@@ -372,8 +372,8 @@ describe('[2.8] added helpers', () => {
   });
 });
 
-describe('[2.9] writing values', () => {
-  test('[2.9.1] templateHelpers.write writes every kind of value as the engines do', () => {
+describe('writing values', () => {
+  test('[template-t36] templateHelpers.write writes every kind of value as the engines do', () => {
     assert.equal(templateHelpers.write('a'), 'a');
     assert.equal(templateHelpers.write(2), '2');
     assert.equal(templateHelpers.write(false), 'false');
@@ -387,7 +387,7 @@ describe('[2.9] writing values', () => {
     );
   });
 
-  test('[2.9.2] the memory engine escapes like Mustache: quotes, slash, backtick and equals too', async () => {
+  test('[template-t37] the memory engine escapes like Mustache: quotes, slash, backtick and equals too', async () => {
     const engine = TemplateMemory.create().templates({ page: '{{v}}|{{{v}}}' }).attach();
     assert.equal(
       await engine.render('page', { v: `<a href="x/y" k='1'>\`=&` }),
@@ -397,8 +397,8 @@ describe('[2.9] writing values', () => {
   });
 });
 
-describe('[2.10] bounded caches', () => {
-  test('[2.10.1] past maxCached the least recently rendered template is compiled again', async () => {
+describe('bounded caches', () => {
+  test('[template-t38] past maxCached the least recently rendered template is compiled again', async () => {
     const dir = appWith({
       'templates/a.html': 'a',
       'templates/b.html': 'b',
@@ -416,7 +416,7 @@ describe('[2.10] bounded caches', () => {
     assert.equal(await engine.render('b'), 'b2');
   });
 
-  test('[2.10.2] maxCached is a whole number of 1 or more', () => {
+  test('[template-t39] maxCached is a whole number of 1 or more', () => {
     for (const maxCached of [0, -1, 1.5, Number.NaN]) {
       assert.equal(
         testTool.codeOf(() => TemplateMemory.create().template({ maxCached }).attach()),

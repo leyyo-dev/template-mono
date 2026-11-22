@@ -31,8 +31,8 @@ const request = (...args: string[]): TemplateCliRequest => ({ command: 'template
 const memory = (): Promise<Readonly<Record<string, unknown>>> =>
   Promise.resolve({ TemplateMemory });
 
-describe('[3.1] preview', () => {
-  test('[3.1.1] renders a template of src/assets with the data file, in the language given', async () => {
+describe('preview', () => {
+  test('[template-t16] renders a template of src/assets with the data file, in the language given', async () => {
     const root = projectWith(['@leyyo/template-mustache'], {
       'src/assets/templates/hello.html': '{{t velo.shop.Mail:hello}} {{user.name}}',
       'src/assets/i18n/en.json': JSON.stringify({ 'velo.shop.Mail': { hello: 'Hello' } }),
@@ -48,7 +48,7 @@ describe('[3.1] preview', () => {
     assert.equal(await templateCli.run(request('preview', 'hello'), root, engine), 'Hello ');
   });
 
-  test('[3.1.2] wrong words, no engine or several engines are developer errors', async () => {
+  test('[template-t17] wrong words, no engine or several engines are developer errors', async () => {
     const none = projectWith([], {});
     const two = projectWith(['@leyyo/template-mustache', '@leyyo/template-nunjucks'], {});
     assert.equal(

@@ -4,8 +4,8 @@ import { packageGuard, type DeveloperError } from '@leyyo/core';
 import { testTool } from '@leyyo/core/testing';
 import '@leyyo/template';
 
-describe('[4.1] one copy per process', () => {
-  test('[4.1.1] the key is set on globalThis under the shared symbol', () => {
+describe('one copy per process', () => {
+  test('[template-t13] the key is set on globalThis under the shared symbol', () => {
     assert.equal(
       (globalThis as Record<symbol, unknown>)[Symbol.for('@leyyo/template/registry')],
       true,
@@ -13,7 +13,7 @@ describe('[4.1] one copy per process', () => {
     assert.equal(packageGuard.has('@leyyo/template'), true);
   });
 
-  test('[4.1.2] importing the package again throws a duplicate-package error with its name', async () => {
+  test('[template-t14] importing the package again throws a duplicate-package error with its name', async () => {
     vi.resetModules();
     packageGuard.$testReset('@leyyo/core');
     const error = await testTool.rejectionOf(import('@leyyo/template'));

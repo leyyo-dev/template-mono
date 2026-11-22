@@ -44,6 +44,8 @@ the data and the whole text is escaped once; it is never rendered as a template.
 writes the caller's own name from the claims of the call; a name is personal data, so only the
 caller's own page shows it and it is never logged (decided 2026-11-13).
 
+**template-u5**
+
 ## Template data checked when the code compiles
 
 **Situation.** Someone renames `order.total` to `order.amount` in the DTO; the email template
@@ -69,6 +71,8 @@ await engine.render('order-detail', { order }); // a wrong shape does not compil
 
 - A wrong or missing data field is a compile error, not an empty line in a customer's email.
 - A name not written in the map still takes any data, so the map can grow template by template.
+
+**template-u6**
 
 ## Templates that cannot run code or grow without end (2026-11-10)
 
@@ -98,6 +102,8 @@ TemplateMustache.create().template({ maxCached: 500, escape: 'html' }).attach();
 - Values are escaped as HTML by default; `escape: 'none'` is a visible decision for plain-text
   bodies.
 
+**template-u7**
+
 ## The application's own values in every template
 
 **Situation.** Every page and email of a multi-tenant shop shows the tenant's name and logo,
@@ -124,6 +130,8 @@ templateSources.register('tenant', (field) => tenantService.field(field));
 - An application without such values never installs the package (thin core, growing edges).
 - Keys are checked: never a helper's name, registered once, never after the first render.
 
+**template-u8**
+
 ## Previewing a template from the command line
 
 **Situation.** A designer changes an email template and wants to see it in Turkish with sample
@@ -144,6 +152,8 @@ leyyo template preview order-detail --data samples/order.json --lang tr --out or
 - A template is checked in seconds, in every language.
 - No build is needed: it reads the sources.
 
+**template-u9**
+
 ## More engines (planned, template [1])
 
 **Situation.** A team moving from NestJS has `hbs` templates; another wants layouts and macros; a
@@ -162,6 +172,8 @@ its own syntax. Not available yet.
 - A move from NestJS keeps its templates.
 - The same helpers, sources and limits whatever the engine.
 
+**template-u10**
+
 ## Editor support for templates (planned, template [2])
 
 **Situation.** A developer types `render('order-detial')` or `{{order.amout}}` and finds out at
@@ -179,3 +191,5 @@ available yet.
 **What it will bring.**
 
 - Template mistakes found in the editor and in CI, not by a customer.
+
+**template-u11**

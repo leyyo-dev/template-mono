@@ -31,8 +31,8 @@ class TenantService {
   }
 }
 
-describe('[1.1] sources', () => {
-  test('[1.1.1] an object source renders through Mustache and the memory engine, escaped', async () => {
+describe('sources', () => {
+  test('[template-t65] an object source renders through Mustache and the memory engine, escaped', async () => {
     templateSources.register('shop', { name: 'A & B', since: 2020 });
     const mustache = TemplateMustache.create().attach();
     const memory = TemplateMemory.create()
@@ -46,7 +46,7 @@ describe('[1.1] sources', () => {
     testMatch.same(templateSources.keys, ['shop']);
   });
 
-  test('[1.1.2] a function source reads the call context, so it sees the current tenant', async () => {
+  test('[template-t66] a function source reads the call context, so it sees the current tenant', async () => {
     const tenants = new TenantService();
     templateSources.register('tenant', (field) => tenants.field(field));
     const engine = TemplateMustache.create().attach();
@@ -62,7 +62,7 @@ describe('[1.1] sources', () => {
     assert.equal(await engine.renderText(source), '');
   });
 
-  test('[1.1.3] a field the source lacks is an empty text; objects and lists are JSON', async () => {
+  test('[template-t67] a field the source lacks is an empty text; objects and lists are JSON', async () => {
     templateSources.register('shop', {
       address: { city: 'Izmir' },
       tags: ['a', 'b'],
@@ -77,7 +77,7 @@ describe('[1.1] sources', () => {
     assert.equal(await engine.render('x'), '[][]{"city":"Izmir"}["a","b"]');
   });
 
-  test('[1.1.4] an object source answers its own fields and class getters, never members every object has', async () => {
+  test('[template-t68] an object source answers its own fields and class getters, never members every object has', async () => {
     class ShopInfo {
       readonly city = 'Izmir';
       private readonly _names = ['Ac', 'me'];
@@ -104,8 +104,8 @@ describe('[1.1] sources', () => {
   });
 });
 
-describe('[1.2] rules', () => {
-  test('[1.2.1] a key is registered once, never replaced', () => {
+describe('rules', () => {
+  test('[template-t69] a key is registered once, never replaced', () => {
     templateSources.register('tenant', { name: 'Acme' });
     assert.throws(
       () => {
@@ -116,7 +116,7 @@ describe('[1.2] rules', () => {
     assert.equal(templateSources.read('tenant:name'), 'Acme');
   });
 
-  test('[1.2.2] the names of the helpers are reserved', () => {
+  test('[template-t70] the names of the helpers are reserved', () => {
     for (const key of [...templateHelpers.names, 'source']) {
       assert.throws(
         () => {
@@ -127,7 +127,7 @@ describe('[1.2] rules', () => {
     }
   });
 
-  test('[1.2.3] a key is kebab-case and a source an object or a function', () => {
+  test('[template-t71] a key is kebab-case and a source an object or a function', () => {
     for (const key of ['Tenant', 'my_tenant', 'myTenant', 'tenant-', '', 'a:b']) {
       assert.throws(
         () => {
@@ -145,7 +145,7 @@ describe('[1.2] rules', () => {
     templateSources.register('my-tenant', {});
   });
 
-  test('[1.2.4] no source is registered once a template has rendered', () => {
+  test('[template-t72] no source is registered once a template has rendered', () => {
     TemplateMemory.create().templates({ x: 'x' }).attach().renderSync('x');
     assert.throws(
       () => {
@@ -155,7 +155,7 @@ describe('[1.2] rules', () => {
     );
   });
 
-  test('[1.2.5] a reference is key:field of a registered key, answered at once', () => {
+  test('[template-t73] a reference is key:field of a registered key, answered at once', () => {
     templateSources.register('slow', () => Promise.resolve('x'));
     for (const reference of ['tenant', ':name', 'tenant:']) {
       assert.throws(
@@ -173,7 +173,7 @@ describe('[1.2] rules', () => {
     );
   });
 
-  test('[1.2.6] a source promise that rejects later is logged, never an unhandled rejection', async () => {
+  test('[template-t74] a source promise that rejects later is logged, never an unhandled rejection', async () => {
     const warned: unknown[][] = [];
     // `warn` is a getter of every logger; it answers a recorder for the test.
     const loggers = Logger.prototype as unknown as Record<'warn', unknown>;
@@ -216,8 +216,8 @@ describe('[1.2] rules', () => {
   });
 });
 
-describe('[1.3] package', () => {
-  test('[1.3.1] adds the source helper once, when it loads', () => {
+describe('package', () => {
+  test('[template-t75] adds the source helper once, when it loads', () => {
     assert.equal(templateHelpers.extras.has('source'), true);
     assert.throws(
       () => {

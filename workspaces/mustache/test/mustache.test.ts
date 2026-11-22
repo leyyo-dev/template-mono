@@ -39,8 +39,8 @@ function appWith(files: Readonly<Record<string, string>>): string {
   return dir;
 }
 
-describe('[1.1] Mustache', () => {
-  test('[1.1.1] renders values escaped, sections, lists and partials of the assets', async () => {
+describe('Mustache', () => {
+  test('[template-t44] renders values escaped, sections, lists and partials of the assets', async () => {
     appWith({
       'templates/order-detail.mustache':
         '{{> header}}<h1>{{data.title}}</h1><ul>{{#data.lines}}<li>{{sku}} x{{qty}}</li>{{/data.lines}}</ul>{{^data.lines}}empty{{/data.lines}}{{{data.html}}}',
@@ -58,7 +58,7 @@ describe('[1.1] Mustache', () => {
     );
   });
 
-  test('[1.1.2] the helpers: texts in the language of the call, dates and numbers', async () => {
+  test('[template-t45] the helpers: texts in the language of the call, dates and numbers', async () => {
     appWith({
       'i18n/en.json': JSON.stringify({ 'velo.orders.Order': { status: 'Status <new>' } }),
       'i18n/tr.json': JSON.stringify({ 'velo.orders.Order': { status: 'Durum' } }),
@@ -86,12 +86,12 @@ describe('[1.1] Mustache', () => {
     ]);
   });
 
-  test('[1.1.3] escape none for texts that are not HTML; a text template too', async () => {
+  test('[template-t46] escape none for texts that are not HTML; a text template too', async () => {
     const engine = TemplateMustache.create('plain').template({ escape: 'none' }).attach();
     assert.equal(await engine.renderText('Hi {{name}}', { name: '<Ada>' }), 'Hi <Ada>');
   });
 
-  test('[1.1.4] a template that is not Mustache is a developer error; a failing value a render error', async () => {
+  test('[template-t47] a template that is not Mustache is a developer error; a failing value a render error', async () => {
     const engine = TemplateMustache.create().attach();
     await assert.rejects(
       engine.renderText('{{#open}}never closed'),
@@ -109,14 +109,14 @@ describe('[1.1] Mustache', () => {
   });
 });
 
-describe('[1.2] package', () => {
-  test('[1.2.1] registers itself once per process', () => {
+describe('package', () => {
+  test('[template-t48] registers itself once per process', () => {
     assert.equal(packageGuard.has('@leyyo/template-mustache'), true);
   });
 });
 
-describe('[1.3] money', () => {
-  test('[1.3.1] the currency comes with the amount; the language only writes it', async () => {
+describe('money', () => {
+  test('[template-t49] the currency comes with the amount; the language only writes it', async () => {
     const engine = TemplateMustache.create().attach();
     const source = '{{#money}}{{total}} {{currency}}{{/money}}';
     assert.equal(await engine.renderText(source, { total: 1234.5, currency: 'USD' }), '$1,234.50');
@@ -138,8 +138,8 @@ describe('[1.3] money', () => {
   });
 });
 
-describe('[1.4] ago', () => {
-  test('[1.4.1] the span from the clock, worded in the language of the call', async () => {
+describe('ago', () => {
+  test('[template-t50] the span from the clock, worded in the language of the call', async () => {
     const engine = TemplateMustache.create().attach();
     const source = '{{#ago}}{{at}}{{/ago}}';
     const before = (seconds: number): string => new Date(Date.now() - seconds * 1000).toISOString();
@@ -154,8 +154,8 @@ describe('[1.4] ago', () => {
   });
 });
 
-describe('[1.5] texts with placeholders', () => {
-  test('[1.5.1] a text fills its placeholders from the data where it stands, escaped', async () => {
+describe('texts with placeholders', () => {
+  test('[template-t51] a text fills its placeholders from the data where it stands, escaped', async () => {
     appWith({
       'i18n/en.json': JSON.stringify({
         'velo.orders.Order': { greeting: 'Hello {{name}}, <b>{{count}}</b> orders' },
@@ -176,8 +176,8 @@ describe('[1.5] texts with placeholders', () => {
   });
 });
 
-describe('[1.6] user', () => {
-  test("[1.6.1] the caller's name from the claims of the call, escaped; nothing when anonymous", async () => {
+describe('user', () => {
+  test("[template-t52] the caller's name from the claims of the call, escaped; nothing when anonymous", async () => {
     const engine = TemplateMustache.create().attach();
     const source = 'Hi {{#user}}name{{/user}}!';
     await asl.run('http', async () => {
@@ -190,8 +190,8 @@ describe('[1.6] user', () => {
   });
 });
 
-describe('[1.7] added helpers', () => {
-  test('[1.7.1] a helper of templateHelpers.extend is a section over the data, escaped', async () => {
+describe('added helpers', () => {
+  test('[template-t53] a helper of templateHelpers.extend is a section over the data, escaped', async () => {
     templateHelpers.$testReset();
     templateHelpers.extend('shout', (argument) => `${argument.toUpperCase()}<!>`);
     const engine = TemplateMustache.create().attach();
@@ -203,8 +203,8 @@ describe('[1.7] added helpers', () => {
   });
 });
 
-describe('[1.8] partials', () => {
-  test('[1.8.1] a partial named outside the templates folder is refused, never read', async () => {
+describe('partials', () => {
+  test('[template-t54] a partial named outside the templates folder is refused, never read', async () => {
     const dir = appWith({ 'templates/page.mustache': 'page', 'secret.mustache': 'SECRET' });
     const engine = TemplateMustache.create().attach();
     for (const name of ['../secret', '../../secret', path.join(dir, 'secret'), '..\\secret']) {
@@ -224,7 +224,7 @@ describe('[1.8] partials', () => {
     });
   });
 
-  test('[1.8.2] a missing partial fails like a missing template, never renders empty', async () => {
+  test('[template-t55] a missing partial fails like a missing template, never renders empty', async () => {
     appWith({ 'templates/page.mustache': 'a{{> nowhere}}b' });
     const engine = TemplateMustache.create().attach();
     const e: unknown = await engine.render('page').catch((x: unknown) => x);
@@ -236,7 +236,7 @@ describe('[1.8] partials', () => {
     await assert.rejects(engine.renderText('{{> nowhere}}'), TemplateRenderError);
   });
 
-  test('[1.8.3] a failing partial is TemplateRenderError naming the template and the partial, not a DeveloperError', () => {
+  test('[template-t56] a failing partial is TemplateRenderError naming the template and the partial, not a DeveloperError', () => {
     appWith({
       'templates/page.mustache': 'a{{> parts/nowhere}}b',
       'templates/shell.mustache': '[{{> page}}]',
@@ -255,8 +255,8 @@ describe('[1.8] partials', () => {
   });
 });
 
-describe('[1.9] texts are never templates', () => {
-  test('[1.9.1] Mustache tags in a text are written as text, escaped; placeholders filled once', async () => {
+describe('texts are never templates', () => {
+  test('[template-t57] Mustache tags in a text are written as text, escaped; placeholders filled once', async () => {
     appWith({
       'i18n/en.json': JSON.stringify({
         'velo.orders.Order': {
@@ -278,8 +278,8 @@ describe('[1.9] texts are never templates', () => {
   });
 });
 
-describe('[1.10] helper arguments', () => {
-  test('[1.10.1] the helper gets the values as they are; its answer is escaped once', async () => {
+describe('helper arguments', () => {
+  test('[template-t58] the helper gets the values as they are; its answer is escaped once', async () => {
     templateHelpers.$testReset();
     templateHelpers.extend('upper', (argument) => argument.toUpperCase());
     const engine = TemplateMustache.create().attach();
@@ -294,8 +294,8 @@ describe('[1.10] helper arguments', () => {
   });
 });
 
-describe('[1.11] helper names', () => {
-  test('[1.11.1] the names in the view are those of templateHelpers but text, written as t', () => {
+describe('helper names', () => {
+  test('[template-t59] the names in the view are those of templateHelpers but text, written as t', () => {
     testMatch.same(
       MUSTACHE_HELPER_NAMES,
       templateHelpers.names.filter((n) => n !== 'text'),
@@ -307,12 +307,12 @@ describe('[1.11] helper names', () => {
   });
 });
 
-describe('[1.12] bounded caches', () => {
+describe('bounded caches', () => {
   /** The entries of the global cache of `mustache`. */
   const globalEntries = (): number =>
     Object.keys((Mustache.templateCache as unknown as { _cache: object })._cache).length;
 
-  test('[1.12.1] texts never fill the global cache of mustache; past maxCached the oldest is evicted, warned of once', async () => {
+  test('[template-t60] texts never fill the global cache of mustache; past maxCached the oldest is evicted, warned of once', async () => {
     const lines = logger.$testCapture();
     onTestFinished(() => {
       logger.$testReset();
@@ -332,7 +332,7 @@ describe('[1.12] bounded caches', () => {
     assert.equal(full.length, 1);
   });
 
-  test('[1.12.2] a partial in a list is read once while templates are kept, once per render otherwise', async () => {
+  test('[template-t61] a partial in a list is read once while templates are kept, once per render otherwise', async () => {
     appWith({
       'templates/list.mustache': '{{#items}}{{> row}}{{/items}}',
       'templates/row.mustache': '<{{.}}>',
@@ -358,8 +358,8 @@ describe('[1.12] bounded caches', () => {
   });
 });
 
-describe('[1.13] object machinery', () => {
-  test('[1.13.1] a template never reads constructor, prototype or __ names, also in sections and dotted names', async () => {
+describe('object machinery', () => {
+  test('[template-t62] a template never reads constructor, prototype or __ names, also in sections and dotted names', async () => {
     const engine = TemplateMustache.create().template({ escape: 'none' }).attach();
     const order: Record<string, unknown> = { id: 'o1', items: [{ name: 'a' }] };
     const text = [
