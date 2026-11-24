@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/template-sources",
-  "version": "2.0.5",
+  "version": "2.0.6",
   "description": "Custom sources of the Leyyo template area: values of the application's own objects in every template ({{#source}}tenant:name{{/source}})",
   "keywords": [
     "leyyo",
@@ -10,13 +10,13 @@
     "x-be-component",
     "x-mr-child"
   ],
-  "homepage": "https://github.com/leyyonet/template-mono#readme",
+  "homepage": "https://github.com/leyyo-dev/template-mono#readme",
   "bugs": {
-    "url": "https://github.com/leyyonet/template-mono/issues"
+    "url": "https://github.com/leyyo-dev/template-mono/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/leyyonet/template-mono.git",
+    "url": "git+https://github.com/leyyo-dev/template-mono.git",
     "directory": "workspaces/sources"
   },
   "license": "ISC",
