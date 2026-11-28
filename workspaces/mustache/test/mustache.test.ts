@@ -6,6 +6,7 @@ import { strict as assert } from 'node:assert';
 import {
   asl,
   AUTH_CLAIMS,
+  BundledAssetSource,
   callLanguage,
   DeveloperError,
   logger,
@@ -55,6 +56,24 @@ describe('Mustache', () => {
     assert.equal(
       text,
       '<header>Shop</header><h1>A &amp; &lt;B&gt;</h1><ul><li>a x2</li></ul><b>x</b>',
+    );
+  });
+
+  test('[template-t77] templates and their partials come from a bundle when the asset source is one', async () => {
+    packageAssets.useSource(
+      new BundledAssetSource({
+        'app/templates/emails/order.mustache': '{{> emails/header}}<p>{{title}}</p>',
+        'app/templates/emails/header.mustache': '<header>{{site}}</header>',
+      }),
+    );
+    const engine = TemplateMustache.create().attach();
+    assert.equal(
+      await engine.render('emails/order', { site: 'Shop', title: 'A & B' }),
+      '<header>Shop</header><p>A &amp; B</p>',
+    );
+    await assert.rejects(
+      engine.renderText('{{> emails/missing}}'),
+      testMatch.error({ params: { partial: 'emails/missing' } }),
     );
   });
 
@@ -337,12 +356,12 @@ describe('bounded caches', () => {
       'templates/list.mustache': '{{#items}}{{> row}}{{/items}}',
       'templates/row.mustache': '<{{.}}>',
     });
-    const reads = vi.spyOn(fs, 'readFileSync');
+    const reads = vi.spyOn(packageAssets.source, 'readText');
     onTestFinished(() => {
       reads.mockRestore();
     });
     const rowReads = (): number =>
-      reads.mock.calls.filter((c) => String(c[0]).endsWith('row.mustache')).length;
+      reads.mock.calls.filter((c) => c[0].endsWith('row.mustache')).length;
     const items = Array.from({ length: 50 }, (_, index) => index);
     const kept = TemplateMustache.create('kept').attach();
     assert.equal(await kept.render('list', { items }), items.map((i) => `<${String(i)}>`).join(''));

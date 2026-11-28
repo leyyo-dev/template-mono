@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { DeveloperError, packageAssets, provider, Provider, ProviderSetup } from '@leyyo/core';
 import { TemplateEscapeItems, type TemplateEscape } from './template-escape.ts';
 import { TemplateRenderError } from './template-render.error.ts';
@@ -224,14 +222,16 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
 
   /**
    * The text of a template file by its name, in layers (the application's over the packages');
-   * `undefined` when none has it.
+   * `undefined` when none has it. The files are read through the asset source of core
+   * (`packageAssets.source`): the disk on Node.js, the bundled files on an edge runtime.
    */
   protected sourceOf(name: string): string | undefined {
-    const file = `${name}${this.extension}`;
+    const source = packageAssets.source;
+    const parts = `${name}${this.extension}`.split('/');
     for (const folder of [...packageAssets.folders()].reverse()) {
-      const full = path.join(folder.dir, 'templates', file);
-      if (fs.existsSync(full)) {
-        return fs.readFileSync(full, 'utf8');
+      const text = source.readText(source.join(folder.dir, 'templates', ...parts));
+      if (text !== undefined) {
+        return text;
       }
     }
     return undefined;
@@ -342,7 +342,7 @@ export abstract class TemplateProvider<N = unknown> extends Provider<N> {
       throw new DeveloperError('leyyo.template.not-found', `No template ${name}${this.extension}`, {
         template: name,
         engine: this.name,
-        folders: packageAssets.folders().map((f) => path.join(f.dir, 'templates')),
+        folders: packageAssets.folders().map((f) => packageAssets.source.join(f.dir, 'templates')),
         hint: 'Templates are files of src/assets/templates of the application (or of a package), copied to dist/assets by the build.',
         fix: `Write src/assets/templates/${name}${this.extension} and build, or render another name.`,
       });

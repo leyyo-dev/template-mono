@@ -5,6 +5,7 @@ import { strict as assert } from 'node:assert';
 import {
   asl,
   AUTH_CLAIMS,
+  BundledAssetSource,
   callLanguage,
   Config,
   config,
@@ -87,6 +88,27 @@ describe('rendering', () => {
       },
     };
     await assert.rejects(engine.render('x', data), TemplateRenderError);
+  });
+
+  test('[template-t76] templates are read through the asset source: a bundle without a file system, the application over the packages', async () => {
+    packageAssets.useSource(
+      new BundledAssetSource({
+        '@leyyo/demo-mails/templates/emails/welcome.html': 'package {{name}}',
+        '@leyyo/demo-mails/templates/emails/footer.html': 'bye {{name}}',
+        'app/templates/emails/welcome.html': 'app {{name}}',
+      }),
+    );
+    packageAssets.add('@leyyo/demo-mails', import.meta.url);
+    const engine = TemplateMemory.create().attach();
+    assert.equal(await engine.render('emails/welcome', { name: 'Ada' }), 'app Ada');
+    assert.equal(await engine.render('emails/footer', { name: 'Ada' }), 'bye Ada');
+    await assert.rejects(
+      engine.render('emails/missing'),
+      testMatch.error({
+        code: 'leyyo.template.not-found',
+        params: { folders: ['@leyyo/demo-mails/templates', 'app/templates'] },
+      }),
+    );
   });
 
   test('[template-t22] a compiled template is kept; clear reads the file again', async () => {
