@@ -1,11 +1,12 @@
 {
   "name": "@leyyo/template-mustache",
-  "version": "2.0.9",
+  "version": "2.0.10",
   "description": "The Mustache engine of the Leyyo template area",
   "keywords": [
     "leyyo",
     "template",
     "mustache",
+    "experimental",
     "typescript",
     "x-be-component",
     "x-mr-child"
