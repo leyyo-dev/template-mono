@@ -154,6 +154,41 @@ leyyo template preview order-detail --data samples/order.json --lang tr --out or
 
 **template-u9**
 
+## Templates from a bundle on an edge runtime
+
+**Situation.** A service renders its order e-mails from Mustache templates and partials. Part of it
+moves to an edge runtime (Cloudflare Workers, Vercel Edge), where there is no file system: a
+template read with `fs.readFileSync` fails there, and copying the templates into code as strings
+splits them from the files designers edit.
+
+**In NestJS.** Templates are read from the disk (`fs`, or the view engine of the platform); on an
+edge runtime the team inlines them into the bundle and writes its own lookup, layers and partial
+resolution for that one runtime.
+
+**What Leyyo offers.** The engines read templates and partials through the asset source of
+`@leyyo/core` (`packageAssets.source`). On Node.js it is the disk, as before; on an edge runtime
+the entry sets a `BundledAssetSource` whose keys are the same files
+(`app/templates/emails/order.mustache`, `<package>/templates/...` for a package's), and the
+same `render('emails/order')` works, the application's templates over the packages'.
+
+```ts
+packageAssets.useSource(new BundledAssetSource(files)); // files: the bundled src/assets
+await provider.get(TemplateProvider).render('emails/order', { site: 'Shop', title: 'A & B' });
+```
+
+**What it brings.**
+
+- One set of template files for Node.js and the edge; no inlined copies.
+- The layers stay: an application still replaces a package's template by its name.
+- A missing template or partial fails the same way on both (`leyyo.template.not-found`,
+  `TemplateRenderError` for a partial), naming what was not found.
+
+**Why it is shaped this way.** Every shipped file of Leyyo (texts, settings, type records,
+templates) goes through one source, so a runtime without a disk needs one bundle, not a port per
+package.
+
+**template-u78** template-t76, template-t77
+
 ## More engines (planned, template [1])
 
 **Situation.** A team moving from NestJS has `hbs` templates; another wants layouts and macros; a

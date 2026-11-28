@@ -29,6 +29,34 @@
 
 The template area of Leyyo and its engines as providers: pages, email bodies, messages and generated files from templates
 
+## Template files
+
+A template is a file of `src/assets/templates/` (copied to `dist/assets/templates/` by the build)
+named after the template with the engine's extension: `render('emails/welcome')` of the Mustache
+engine reads `templates/emails/welcome.mustache`. The files come in layers: the application's
+assets over the packages' (`packageAssets.folders()` of `@leyyo/core`), so an application replaces
+a template of a package by writing one of the same name. Partials are read the same way.
+
+The files are read through the asset source of `@leyyo/core` (`packageAssets.source`), never with
+`node:fs`: the disk on Node.js, the bundled files on an edge runtime. With a `BundledAssetSource`
+the keys are `app/templates/<name><extension>` for the application's templates and
+`<package>/templates/<name><extension>` for a package's:
+
+```ts
+import { BundledAssetSource, packageAssets } from '@leyyo/core';
+
+packageAssets.useSource(
+  new BundledAssetSource({
+    'app/templates/emails/welcome.mustache': 'Hello {{name}}',
+    'app/templates/emails/header.mustache': '<header>{{site}}</header>',
+  }),
+);
+```
+
+A name no layer has fails with the developer error `leyyo.template.not-found`; its `folders`
+param lists the templates folders as locations of the source (absolute paths on Node.js, keys
+such as `app/templates` on an edge runtime).
+
 ## Helpers
 
 A template reads only its data and the helpers of `TemplateHelpers` (`templateHelpers`), which
