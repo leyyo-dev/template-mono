@@ -11,7 +11,9 @@ import {
   config,
   DeveloperError,
   Field,
+  Fqn,
   packageAssets,
+  Pii,
   provider,
   Secret,
   defineAslRules,
@@ -167,8 +169,17 @@ describe('helpers', () => {
   });
 });
 
+@Fqn('velo.shop.Carrier')
+class Carrier {
+  @Field('leyyo.core.PlainText') name = 'Kargo';
+  @Field('leyyo.core.PlainText') @Pii() contactPhone = '+90 532 765 43 21';
+  @Field('leyyo.core.PlainText') @Secret() apiToken = 'carrier-tk-55102';
+}
+
 @Config('velo.shop.ShopConfig', { prefix: 'SHOP' })
 class ShopConfig {
+  @Field('leyyo.core.PlainText') @Pii() ownerName = 'Ada Corvelli';
+  @Field('velo.shop.Carrier') carrier: Carrier = new Carrier();
   @Field('leyyo.core.PlainText') supportEmail = 'help@acme.test';
   @Field('List<leyyo.core.PlainText>') languages: string[] = ['en', 'tr'];
   @Field('leyyo.core.PlainText') @Secret() apiKey = 'k-123';
@@ -200,6 +211,28 @@ describe('config', () => {
       testTool.codeOf(() => templateHelpers.config('no-reference')),
       'leyyo.template.invalid-config',
     );
+  });
+});
+
+describe('config: private values', () => {
+  afterEach(() => {
+    config.$testReset();
+  });
+
+  test('[template-t79] a @Pii field is refused; an object is written without its @Pii and @Secret values', async () => {
+    config.load({ sources: [testTool.source()] });
+    assert.equal(
+      testTool.codeOf(() => templateHelpers.config('velo.shop.ShopConfig:ownerName')),
+      'leyyo.template.pii-config',
+    );
+    const engine = TemplateMemory.create()
+      .templates({ carrier: 'Ship with {{config velo.shop.ShopConfig:carrier}}' })
+      .attach();
+    const text = await engine.render('carrier');
+    assert.ok(text.includes('Kargo'), text);
+    for (const value of ['+90 532 765 43 21', 'carrier-tk-55102', 'Ada Corvelli']) {
+      assert.equal(text.includes(value), false, text);
+    }
   });
 });
 

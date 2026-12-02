@@ -6,6 +6,7 @@ import {
   config,
   DeveloperError,
   fieldsOf,
+  redact,
   systemInfo,
 } from '@leyyo/core';
 import { texts } from '@leyyo/common-i18n';
@@ -53,10 +54,12 @@ export interface TemplateHelpers {
   money(value: unknown, currency: string): string;
   /**
    * A value of the config by `section:field` (`velo.shop.ShopConfig:supportEmail`, the FQN of the
-   * section): a field marked `@Secret()` is never given (the user, 2026-11-13). An object or a
-   * list is written as JSON, a missing value as an empty text.
+   * section): a field marked `@Secret()` (the user, 2026-11-13) or `@Pii()` is never given. An
+   * object or a list is written as JSON, as the log copies it: the `@Secret` and `@Pii` fields of
+   * the DTOs in it masked (`redact` of `@leyyo/core`). A missing value is an empty text.
    * @throws {DeveloperError} `leyyo.template.invalid-config` for a reference that names no
-   * field of a section, `leyyo.template.secret-config` for a secret field.
+   * field of a section, `leyyo.template.secret-config` for a secret field,
+   * `leyyo.template.pii-config` for a field of personal data.
    */
   config(reference: string): string;
   /**
@@ -173,6 +176,8 @@ const USER_NAME_CLAIMS: readonly string[] = ['name', 'preferred_username'];
 
 /** The FQN of `@Secret`, as the pipes of a field name it. */
 const SECRET = 'leyyo.core.Secret';
+/** The FQN of `@Pii`, as the pipes of a field name it. */
+const PII = 'leyyo.core.Pii';
 /** Whether a template has rendered: the provider starts it, the helpers close to extensions. */
 export interface TemplateRun {
   readonly hasStarted: boolean;
@@ -290,7 +295,8 @@ class TemplateHelpersImpl implements TemplateHelpers {
         },
       );
     }
-    if ((spec.pipes.get('log') ?? []).some((p) => p.spec.fqn === SECRET)) {
+    const pipes = [...spec.pipes.values()].flat().map((p) => p.spec.fqn);
+    if (pipes.includes(SECRET)) {
       throw new DeveloperError(
         'leyyo.template.secret-config',
         `A template never reads the secret config field ${reference}`,
@@ -301,7 +307,20 @@ class TemplateHelpersImpl implements TemplateHelpers {
         },
       );
     }
-    return this.write((config.get(cls) as Record<string, unknown>)[field]);
+    if (pipes.includes(PII)) {
+      throw new DeveloperError(
+        'leyyo.template.pii-config',
+        `A template never reads the config field ${reference}, which holds personal data`,
+        {
+          reference,
+          hint: 'Templates write what may leave the service; a field marked @Pii() is masked in every log line, so it never goes into a text either.',
+          fix: 'Give the template what it needs in its data, or drop @Pii() from a field that is not personal data.',
+        },
+      );
+    }
+    const value = (config.get(cls) as Record<string, unknown>)[field];
+    // An object leaves as the log copies it: the private fields of the DTOs inside it masked.
+    return this.write(typeof value === 'object' && value !== null ? redact(value) : value);
   }
 
   context(reference: string): string {

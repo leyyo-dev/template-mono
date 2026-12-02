@@ -64,7 +64,7 @@ such as `app/templates` on an edge runtime).
 
 A template reads only its data and the helpers of `TemplateHelpers` (`templateHelpers`), which
 every engine gives in its own syntax (Mustache: `{{#t}}root:key{{/t}}`): `t`, `date`, `ago`,
-`number`, `money`, `config` (never a `@Secret()` field), `context` (`correlationId`, `language`,
+`number`, `money`, `config` (never a `@Secret()` or `@Pii()` field; an object as the log copies it, its `@Pii` and `@Secret` values masked), `context` (`correlationId`, `language`,
 `locale` and the context fields declared with `render: true`), `app` and `user`. `t`, `date`,
 `ago`, `number` and `money` follow the call's locale (`callLanguage.locale` of `@leyyo/core`): the
 full tag a locale package such as `@leyyo/i18n-locale` set (`pt-BR`; `Intl` ignores a private-use
