@@ -41,7 +41,7 @@ assets over the packages' (`packageAssets.folders()` of `@leyyo/core`), so an ap
 a template of a package by writing one of the same name. Partials are read the same way.
 
 The files are read through the asset source of `@leyyo/core` (`packageAssets.source`), never with
-`node:fs`: the disk on Node.js, the bundled files on an edge runtime. With a `BundledAssetSource`
+`node:fs` (template-t76): the disk on Node.js, the bundled files on an edge runtime. With a `BundledAssetSource`
 the keys are `app/templates/<name><extension>` for the application's templates and
 `<package>/templates/<name><extension>` for a package's:
 
@@ -69,14 +69,14 @@ every engine gives in its own syntax (Mustache: `{{#t}}root:key{{/t}}`): `t`, `d
 `ago`, `number` and `money` follow the call's locale (`callLanguage.locale` of `@leyyo/core`): the
 full tag a locale package such as `@leyyo/i18n-locale` set (`pt-BR`; `Intl` ignores a private-use
 part such as `-x-legal`), else the language. Their names are taken
-in the view, so the data never names a root key so.
+in the view, so the data never names a root key so (template-t80).
 
 - A text of `t` is plain text: its `{{name}}` placeholders are filled once from the data where it
-  stands and the whole text is escaped once; it is never rendered as a template.
+  stands and the whole text is escaped once; it is never rendered as a template (template-t57).
 - The values inside a helper section reach the helper as they are; its answer is escaped once.
 - A partial (`{{> header}}`) is a template file like any other: a kebab-case name, never `..` or an
-  absolute path. A missing or refused one fails the rendering with `TemplateRenderError`
-  (`template` and `partial` name them; a refused name is never read), never renders empty.
+  absolute path (template-t54). A missing or refused one fails the rendering with `TemplateRenderError`
+  (`template` and `partial` name them; a refused name is never read), never renders empty (template-t55, template-t56).
 
 - `{{#context}}leyyo.caller.Csrf.token{{/context}}` writes the CSRF token of
   `@leyyo/caller-csrf` into a form (`<input type="hidden" name="_csrf" value="...">`); the
@@ -86,16 +86,16 @@ in the view, so the data never names a root key so.
   (`AUTH_CLAIMS` of `@leyyo/core`): the first of the claims `name`, `preferred_username` that holds
   a text, other claims with `templateHelpers.setUserNameClaims([...])` at startup; nothing for an
   anonymous call. A name is personal data: only the caller's own page shows it, it is never
-  logged and never put into an error (decided 2026-11-13).
+  logged and never put into an error (decided 2026-11-13; template-t81).
 
 ## Caches
 
 An engine keeps what it read, each cache with a limit, so a long-running process never grows
-without end (`.template({ isCached, maxCached })`):
+without end (`.template({ isCached, maxCached })`; template-t38, template-t60):
 
 - `isCached` (`true` by default): the compiled templates and the texts of the partials are kept
   until `clear()`. Without it a template is compiled for every render, and a partial is still read
-  only once per render, however often it stands there (`{{#items}}{{> row}}{{/items}}`).
+  only once per render, however often it stands there (`{{#items}}{{> row}}{{/items}}`; template-t61).
 - `maxCached` (`TEMPLATE_MAX_CACHED`, 1000 by default): the entries each cache keeps at most, the
   compiled templates, the partials and the texts the engine's library parsed (`renderText`
   included, whose texts may come from a database). Past it the least recently used entry is
@@ -111,7 +111,7 @@ when it loads: every engine gives it like the built-in ones (Mustache
 `@leyyo/template-sources` adds `source` this way. The base keeps the rules for every extension:
 the name is kebab-case or camelCase (`leyyo.template.invalid-helper`), never a built-in name
 (`templateHelpers.names`) nor one already added (`leyyo.template.duplicate-helper`), and no helper
-comes after a template has rendered (`leyyo.template.late-helper`, `templateHelpers.hasRendered`).
+comes after a template has rendered (`leyyo.template.late-helper`, `templateHelpers.hasRendered`; template-t34, template-t35).
 An engine reads the added helpers from `helpers.extras` when it renders.
 A helper that reads a value writes it with `templateHelpers.write(value)` (strings as they are,
 objects as JSON, nothing for `null` and `undefined`), so every helper and engine writes values

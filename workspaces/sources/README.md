@@ -63,7 +63,7 @@ The memory engine of `@leyyo/template/testing` writes `{{source tenant:name}}`.
 - A field the source lacks is an empty text; objects and lists are written as JSON; the output is
   escaped like any value.
 - A key is kebab-case and never the name of a template helper (`t`, `date`, `config`, ...,
-  `source`): `leyyo.template.invalid-source`. It is registered once and never replaced
-  (`leyyo.template.duplicate-source`), and only before a template has rendered
-  (`leyyo.template.late-source`). A key nothing registered is `leyyo.template.unknown-source`.
+  `source`): `leyyo.template.invalid-source` (template-t70). It is registered once and never replaced
+  (`leyyo.template.duplicate-source`; template-t69), and only before a template has rendered
+  (`leyyo.template.late-source`; template-t72). A key nothing registered is `leyyo.template.unknown-source`.
 - `templateSources.$testReset()` forgets the sources in tests; the helper stays.

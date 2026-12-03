@@ -209,6 +209,45 @@ describe('user', () => {
   });
 });
 
+describe('user: personal data', () => {
+  test("[template-t81] the caller's name is never logged and never put into an error", async () => {
+    const lines = logger.$testCapture();
+    onTestFinished(() => {
+      logger.$testReset();
+    });
+    const engine = TemplateMustache.create().attach();
+    await asl.run('http', async () => {
+      asl.set(AUTH_CLAIMS, { sub: 'u-1', name: 'Countess Ada' });
+      assert.equal(await engine.renderText('Hi {{#user}}name{{/user}}'), 'Hi Countess Ada');
+      const e: unknown = await engine
+        .renderText('Hi {{#user}}email{{/user}}')
+        .catch((x: unknown) => x);
+      assert.ok(e instanceof Error);
+      const shown = JSON.stringify({
+        message: e.message,
+        params: (e as { params?: unknown }).params,
+        cause: String((e as { cause?: unknown }).cause),
+      });
+      assert.ok(!shown.includes('Countess'));
+    });
+    assert.ok(!JSON.stringify(lines).includes('Countess'));
+  });
+});
+
+describe('helper names over the data', () => {
+  test('[template-t80] a root key of the data named like a helper is the helper, never the data', async () => {
+    templateHelpers.extend('loud', (a) => a.toUpperCase());
+    const engine = TemplateMustache.create().template({ escape: 'none' }).attach();
+    for (const name of [...MUSTACHE_HELPER_NAMES, 'loud']) {
+      const out = await engine.renderText(`[{{${name}}}]`, {
+        [name]: 'DATA',
+      });
+      assert.ok(!out.includes('DATA'), `${name}: ${out}`);
+    }
+    assert.equal(await engine.renderText('{{#loud}}{{name}}{{/loud}}', { name: 'ada' }), 'ADA');
+  });
+});
+
 describe('added helpers', () => {
   test('[template-t53] a helper of templateHelpers.extend is a section over the data, escaped', async () => {
     templateHelpers.$testReset();
