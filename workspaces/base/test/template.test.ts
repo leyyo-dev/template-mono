@@ -171,18 +171,30 @@ describe('helpers', () => {
 
 @Fqn('velo.shop.Carrier')
 class Carrier {
-  @Field('leyyo.core.PlainText') name = 'Kargo';
-  @Field('leyyo.core.PlainText') @Pii() contactPhone = '+90 532 765 43 21';
-  @Field('leyyo.core.PlainText') @Secret() apiToken = 'carrier-tk-55102';
+  @Field('leyyo.core.PlainText')
+  name = 'Kargo';
+  @Field('leyyo.core.PlainText')
+  @Pii()
+  contactPhone = '+90 532 765 43 21';
+  @Field('leyyo.core.PlainText')
+  @Secret()
+  apiToken = 'carrier-tk-55102';
 }
 
 @Config('velo.shop.ShopConfig', { prefix: 'SHOP' })
 class ShopConfig {
-  @Field('leyyo.core.PlainText') @Pii() ownerName = 'Ada Corvelli';
-  @Field('velo.shop.Carrier') carrier: Carrier = new Carrier();
-  @Field('leyyo.core.PlainText') supportEmail = 'help@acme.test';
-  @Field('List<leyyo.core.PlainText>') languages: string[] = ['en', 'tr'];
-  @Field('leyyo.core.PlainText') @Secret() apiKey = 'k-123';
+  @Field('leyyo.core.PlainText')
+  @Pii()
+  ownerName = 'Ada Corvelli';
+  @Field('velo.shop.Carrier')
+  carrier: Carrier = new Carrier();
+  @Field('leyyo.core.PlainText')
+  supportEmail = 'help@acme.test';
+  @Field('List<leyyo.core.PlainText>')
+  languages: string[] = ['en', 'tr'];
+  @Field('leyyo.core.PlainText')
+  @Secret()
+  apiKey = 'k-123';
 }
 
 describe('config', () => {
