@@ -18,6 +18,7 @@ import {
   Secret,
   defineAslRules,
   languagePolicy,
+  logger,
   systemInfo,
 } from '@leyyo/core';
 import { testMatch, testTool } from '@leyyo/core/testing';
@@ -125,6 +126,38 @@ describe('rendering', () => {
 });
 
 describe('helpers', () => {
+  test('[template-t84] a text missing in the language of the call is warned once per key and language', async () => {
+    appWith({
+      'i18n/en.json': JSON.stringify({ 'velo.mails.Footer': { line: 'Thanks', end: 'Bye' } }),
+      'i18n/tr.json': JSON.stringify({ 'velo.mails.Footer': { line: 'Teşekkürler' } }),
+    });
+    texts.load();
+    const lines = logger.$testCapture();
+    try {
+      await asl.run('app', () => {
+        callLanguage.set('tr');
+        assert.equal(templateHelpers.t('velo.mails.Footer', 'line'), 'Teşekkürler');
+        assert.equal(templateHelpers.t('velo.mails.Footer', 'gone'), 'gone');
+        assert.equal(templateHelpers.t('velo.mails.Footer', 'gone'), 'gone');
+        texts.useFallback((language) => [language, 'en']);
+        assert.equal(templateHelpers.t('velo.mails.Footer', 'end'), 'Bye');
+        texts.useFallback(undefined);
+        return Promise.resolve();
+      });
+      testMatch.same(
+        lines
+          .filter((l) => l.message === 'a template text is missing in the language of the call')
+          .map((l) => [l.level, l.fields?.['key'], l.fields?.['language'], l.fields?.['shownIn']]),
+        [
+          ['warn', 'gone', 'tr', undefined],
+          ['warn', 'end', 'tr', 'en'],
+        ],
+      );
+    } finally {
+      logger.$testReset();
+    }
+  });
+
   test('[template-t23] texts come in the language of the call; a missing one shows its key', async () => {
     appWith({
       'i18n/en.json': JSON.stringify({ 'velo.orders.Order': { title: 'Order {{no}}' } }),

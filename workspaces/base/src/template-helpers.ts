@@ -6,10 +6,13 @@ import {
   config,
   DeveloperError,
   fieldsOf,
+  logger,
   redact,
   systemInfo,
 } from '@leyyo/core';
 import { texts } from '@leyyo/common-i18n';
+
+const log = logger.named('leyyo.template.TemplateHelpers');
 
 /**
  * The locale of a formatted value: the call's full locale (`pt-BR` when a locale package set it,
@@ -210,6 +213,8 @@ class TemplateHelpersImpl implements TemplateHelpers {
   private readonly _app = new Map<string, string | number | boolean>();
   private _userNameClaims: readonly string[] = USER_NAME_CLAIMS;
   private readonly _extras = new Map<string, TemplateHelper>();
+  /** The texts warned about as missing, `root:key:language`, so each is warned once. */
+  private readonly _untranslated = new Set<string>();
   readonly names: readonly string[] = BUILT_IN_NAMES;
 
   get extras(): ReadonlyMap<string, TemplateHelper> {
@@ -259,7 +264,38 @@ class TemplateHelpersImpl implements TemplateHelpers {
   }
 
   t(root: string, key: string, params?: Readonly<Record<string, unknown>>): string {
+    this._checkLanguage(root, key);
     return texts.find(root, key, params === undefined ? {} : { params }) ?? key;
+  }
+
+  /**
+   * Warns once per text and language when the call's language has no text for `key`: the
+   * template shows the key, or the text of another language (`@leyyo/i18n-locale` falls back to
+   * English), and the mail goes out that way (template-82).
+   */
+  private _checkLanguage(root: string, key: string): void {
+    const locale = callLanguage.locale;
+    const language = locale.split('-')[0] ?? locale;
+    const found = texts.languageOf(root, key);
+    if (found !== undefined && (found.split('-')[0] ?? found) === language) {
+      return;
+    }
+    const seen = `${root}:${key}:${language}`;
+    if (this._untranslated.has(seen)) {
+      return;
+    }
+    this._untranslated.add(seen);
+    log.warn('a template text is missing in the language of the call', {
+      root,
+      key,
+      language,
+      ...(found === undefined ? {} : { shownIn: found }),
+      hint:
+        found === undefined
+          ? 'The template shows the key itself.'
+          : `The template shows the ${found} text.`,
+      fix: `Add "${key}" under "${root}" to src/assets/i18n/${language}.json (or to the text server).`,
+    });
   }
 
   text(reference: string): string {

@@ -73,6 +73,11 @@ in the view, so the data never names a root key so (template-t80).
 
 - A text of `t` is plain text: its `{{name}}` placeholders are filled once from the data where it
   stands and the whole text is escaped once; it is never rendered as a template (template-t57).
+- A text of `t` missing in the call's language shows its key, or the text of another language
+  when a fallback chain gives one (`@leyyo/i18n-locale` falls back to English); either way it is
+  warned once per key and language (`a template text is missing in the language of the call`,
+  with `root`, `key`, `language` and `shownIn`; template-t84), so a mail never goes out
+  untranslated without a trace.
 - The values inside a helper section reach the helper as they are; its answer is escaped once.
 - A partial (`{{> header}}`) is a template file like any other: a kebab-case name, never `..` or an
   absolute path (template-t54). A missing or refused one fails the rendering with `TemplateRenderError`
