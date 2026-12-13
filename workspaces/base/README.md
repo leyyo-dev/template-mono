@@ -68,16 +68,19 @@ every engine gives in its own syntax (Mustache: `{{#t}}root:key{{/t}}`): `t`, `d
 `locale` and the context fields declared with `render: true`), `app` and `user`. `t`, `date`,
 `ago`, `number` and `money` follow the call's locale (`callLanguage.locale` of `@leyyo/core`): the
 full tag a locale package such as `@leyyo/i18n-locale` set (`pt-BR`; `Intl` ignores a private-use
-part such as `-x-legal`), else the language. Their names are taken
+part such as `-x-legal`), else the language. A worker that renders a mail in a user's stored
+language sets it with `callLanguage.prefer(user.language)`, never `set`: a language the service
+does not take falls back to the nearest or the default instead of failing the job (i18n-140). Their names are taken
 in the view, so the data never names a root key so (template-t80).
 
 - A text of `t` is plain text: its `{{name}}` placeholders are filled once from the data where it
   stands and the whole text is escaped once; it is never rendered as a template (template-t57).
 - A text of `t` missing in the call's language shows its key, or the text of another language
   when a fallback chain gives one (`@leyyo/i18n-locale` falls back to English); either way it is
-  warned once per key and language (`a template text is missing in the language of the call`,
-  with `root`, `key`, `language` and `shownIn`; template-t84), so a mail never goes out
-  untranslated without a trace.
+  warned once per key and language (`texts.show` of `@leyyo/common-i18n`: `a text is missing in
+the language of the call`, with `root`, `key`, `language` and `shownIn`; template-t84), so a
+  mail never goes out untranslated without a trace. Code outside a template, the subject of a mail,
+  takes its text with `texts.show` too and is warned the same way.
 - The values inside a helper section reach the helper as they are; its answer is escaped once.
 - A partial (`{{> header}}`) is a template file like any other: a kebab-case name, never `..` or an
   absolute path (template-t54). A missing or refused one fails the rendering with `TemplateRenderError`

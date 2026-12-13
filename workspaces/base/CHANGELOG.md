@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.19 (2026-12-13)
+
+Take template texts through texts.show (template-85)
+
 ## 2.0.18 (2026-12-10)
 
 template: warn about a text missing in the language of the call (template-82)

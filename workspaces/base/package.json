@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/template",
-  "version": "2.0.18",
+  "version": "2.0.19",
   "description": "The template area of Leyyo and its engines as providers: pages, email bodies, messages and generated files from templates",
   "keywords": [
     "leyyo",
@@ -63,11 +63,11 @@
     "x:type": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@leyyo/common-i18n": "^2.0.58",
+    "@leyyo/common-i18n": "^2.0.59",
     "@leyyo/core": "^2.0.141"
   },
   "devDependencies": {
-    "@leyyo/common-i18n": "^2.0.58",
+    "@leyyo/common-i18n": "^2.0.59",
     "@leyyo/core": "^2.0.141"
   },
   "leyyo": {

@@ -146,7 +146,7 @@ describe('helpers', () => {
       });
       testMatch.same(
         lines
-          .filter((l) => l.message === 'a template text is missing in the language of the call')
+          .filter((l) => l.message === 'a text is missing in the language of the call')
           .map((l) => [l.level, l.fields?.['key'], l.fields?.['language'], l.fields?.['shownIn']]),
         [
           ['warn', 'gone', 'tr', undefined],
