@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.20 (2026-12-14)
+
+The CLI entry reads its request from its first argument, not process.env (template-3)
+
 ## 2.0.19 (2026-12-13)
 
 Take template texts through texts.show (template-85)

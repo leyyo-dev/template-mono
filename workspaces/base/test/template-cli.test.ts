@@ -48,6 +48,18 @@ describe('preview', () => {
     assert.equal(await templateCli.run(request('preview', 'hello'), root, engine), 'Hello ');
   });
 
+  test('[template-t86] the request is the JSON file named by the first argument, never a variable', () => {
+    assert.throws(
+      () => templateCli.request([]),
+      testMatch.error({ code: 'leyyo.template.cli.no-request' }),
+    );
+    const dir = folderWith('leyyo-template-request-', {
+      'request.json': JSON.stringify(request('preview', 'hello')),
+    });
+    const file = path.join(dir, 'request.json');
+    testMatch.same(templateCli.request([file]), request('preview', 'hello'));
+  });
+
   test('[template-t17] wrong words, no engine or several engines are developer errors', async () => {
     const none = projectWith([], {});
     const two = projectWith(['@leyyo/template-mustache', '@leyyo/template-nunjucks'], {});

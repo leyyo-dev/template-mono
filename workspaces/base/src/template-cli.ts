@@ -33,10 +33,11 @@ const ENGINE = /^@leyyo\/template-[a-z0-9]+(-[a-z0-9]+)*$/;
  */
 export interface TemplateCli {
   /**
-   * The request of the leyyo CLI.
+   * The request of the leyyo CLI: the JSON file named by the first argument of the entry
+   * (`process.argv`), never an environment variable (the leyyo rule env.1.2).
    * @throws {DeveloperError} `leyyo.template.cli.no-request` when the entry was not started by it.
    */
-  request(): TemplateCliRequest;
+  request(argv?: readonly string[]): TemplateCliRequest;
   /**
    * The engine class of the project for the request: the engine package it has, or the one
    * `--engine` names. The entry attaches it (only an application's code attaches).
@@ -62,14 +63,14 @@ export interface TemplateCli {
 }
 
 class TemplateCliImpl implements TemplateCli {
-  request(): TemplateCliRequest {
-    const file = process.env['LEYYO_CLI_REQUEST'];
+  request(argv: readonly string[] = process.argv.slice(2)): TemplateCliRequest {
+    const [file] = argv;
     if (file === undefined || !fs.existsSync(file)) {
       throw new DeveloperError(
         'leyyo.template.cli.no-request',
         'The CLI entry of @leyyo/template runs only through the leyyo CLI',
         {
-          hint: 'The leyyo CLI starts the entry in the project and hands it the request in LEYYO_CLI_REQUEST.',
+          hint: 'The leyyo CLI starts the entry in the project and hands it the request in a file named by its first argument.',
           fix: 'Run it in the project: leyyo template preview order-detail.',
         },
       );
