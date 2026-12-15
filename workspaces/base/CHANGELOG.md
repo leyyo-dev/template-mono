@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.21 (2026-12-15)
+
+README: rendering a mail outside a request (template-83)
+
 ## 2.0.20 (2026-12-14)
 
 The CLI entry reads its request from its first argument, not process.env (template-3)

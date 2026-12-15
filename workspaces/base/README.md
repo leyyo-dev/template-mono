@@ -96,6 +96,41 @@ the language of the call`, with `root`, `key`, `language` and `shownIn`; templat
   anonymous call. A name is personal data: only the caller's own page shows it, it is never
   logged and never put into an error (decided 2026-11-13; template-t81).
 
+## Rendering outside a request
+
+A worker, a consumer or a scheduled job renders a mail with no HTTP request around it. Two things
+are its own then: the engine is attached at startup, as for a request, and the language comes from
+the job's data (the user's stored language), not from an `Accept-Language` header.
+
+```ts
+import { callLanguage, Input, Output } from '@leyyo/core';
+import { OnJob, Worker } from '@leyyo/queue';
+import { TemplateMustache } from '@leyyo/template-mustache';
+
+// Once at startup (in `setup` of the application), never per job.
+const mails = TemplateMustache.create().attach();
+
+@Worker()
+export class SignupMailWorker {
+  @OnJob('emails.send-signup')
+  @Input(SendSignupDto) // { name, language }
+  @Output('undefined')
+  async send(data: SendSignupDto): Promise<void> {
+    // The job runs in a context of its own: `prefer` sets its language, the nearest one the
+    // service takes, or keeps the default; `set` would fail the job on a language it does not take.
+    callLanguage.prefer(data.language);
+    const html = await mails.render('emails/signup', { name: data.name });
+    // ... send `html` with @leyyo/email
+  }
+}
+```
+
+A handler of a job, a message or a schedule already runs in a context, so `prefer` works there.
+Code that runs in none (a script, a `setTimeout` at startup) opens one first, or `prefer` fails
+with `leyyo.core.asl.no-context`: `await asl.run('app', async () => { callLanguage.prefer('tr');
+... })` (`asl` of `@leyyo/core`). Without a language the helpers use the default
+(`callLanguage.setDefault`, `en` unless set).
+
 ## Caches
 
 An engine keeps what it read, each cache with a limit, so a long-running process never grows
