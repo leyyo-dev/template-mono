@@ -35,6 +35,8 @@ Workspaces (each versions on its own):
 
 - `workspaces/base`: `@leyyo/template`, the base package (`x-be-component`).
 - `workspaces/mustache`: `@leyyo/template-mustache`, the Mustache engine.
+- `workspaces/handlebars`: `@leyyo/template-handlebars`, the Handlebars engine (`hbs`).
+- `workspaces/liquid`: `@leyyo/template-liquid`, the Liquid engine.
 - `workspaces/sources`: `@leyyo/template-sources`, custom sources of templates
   (`{{#source}}tenant:name{{/source}}`).
 

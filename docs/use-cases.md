@@ -189,25 +189,28 @@ package.
 
 **template-u78** template-t76, template-t77
 
-## More engines (planned, template [1])
+## More engines: Handlebars and Liquid (2026-12-18)
 
-**Situation.** A team moving from NestJS has `hbs` templates; another wants layouts and macros; a
-third has templates edited by marketing.
+**Situation.** A team moving from NestJS has `hbs` templates; another has templates edited by
+marketing, who must not run code through them.
 
-**In NestJS.** Every Express view engine works today; Leyyo has only Mustache so far.
+**In NestJS.** Every Express view engine works, each with its own helpers, its own escaping and
+its own way to find partials; a template a user edits runs with whatever the engine allows.
 
-**What Leyyo plans.** Further engines as providers of the template area, in this order:
-`@leyyo/template-nunjucks` (layouts, macros, filters), `@leyyo/template-handlebars` (the `hbs`
-templates of NestJS projects move as they are), `@leyyo/template-liquid` (templates edited by
-non-developers), `@leyyo/template-pug`. Each escapes HTML by default and gives the same helpers in
-its own syntax. Not available yet.
+**What Leyyo offers.** `@leyyo/template-handlebars` (`.hbs`, the templates of NestJS as they are)
+and `@leyyo/template-liquid` (`.liquid`) are providers of the template area next to Mustache: the
+same layers of the assets, the same partial names (never `..`), the same HTML escaping (the same
+text on every engine), the same helpers in each one's syntax (`{{date at}}`, `{{ at | date }}`)
+and the same errors. Neither reads the machinery of objects; Handlebars loses `{{log}}`, Liquid
+reads own properties only. Nunjucks and Pug wait for a decision: Pug templates run any JavaScript
+(the reason EJS and Eta were refused), and Nunjucks does not sandbox its templates.
 
-**What it will bring.**
+**What it brings.**
 
-- A move from NestJS keeps its templates.
+- A move from NestJS keeps its `hbs` templates.
 - The same helpers, sources and limits whatever the engine.
 
-**template-u10**
+**template-u10** template-t89, template-t90, template-t91, template-t92, template-t93, template-t96, template-t97, template-t98, template-t99, template-t100
 
 ## Editor support for templates (planned, template [2])
 

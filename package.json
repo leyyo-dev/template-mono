@@ -24,6 +24,8 @@
   "workspaces": [
     "workspaces/base",
     "workspaces/mustache",
+    "workspaces/handlebars",
+    "workspaces/liquid",
     "workspaces/sources"
   ],
   "engines": {
