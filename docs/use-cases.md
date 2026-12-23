@@ -202,8 +202,8 @@ and `@leyyo/template-liquid` (`.liquid`) are providers of the template area next
 same layers of the assets, the same partial names (never `..`), the same HTML escaping (the same
 text on every engine), the same helpers in each one's syntax (`{{date at}}`, `{{ at | date }}`)
 and the same errors. Neither reads the machinery of objects; Handlebars loses `{{log}}`, Liquid
-reads own properties only. Nunjucks and Pug wait for a decision: Pug templates run any JavaScript
-(the reason EJS and Eta were refused), and Nunjucks does not sandbox its templates.
+reads own properties only. Nunjucks came later, with a lookup of its own (below). Pug waits for a
+decision: its templates run any JavaScript (the reason EJS and Eta were refused).
 
 **What it brings.**
 
@@ -211,6 +211,43 @@ reads own properties only. Nunjucks and Pug wait for a decision: Pug templates r
 - The same helpers, sources and limits whatever the engine.
 
 **template-u10** template-t89, template-t90, template-t91, template-t92, template-t93, template-t96, template-t97, template-t98, template-t99, template-t100
+
+## Jinja templates with layouts: Nunjucks (2026-12-23)
+
+**Situation.** A team has Jinja templates from a Python service, or wants what Mustache and
+Handlebars lack: a page that extends a layout and fills its blocks, and macros for the repeated
+parts of a form. Nunjucks does that, but it has no sandbox: a template reaches the constructor of
+any value and, through it, runs code.
+
+**In NestJS.** Nunjucks is set up as an Express view engine with a loader of the file system; a
+template reads whatever the engine lets it, relative paths included, and the team registers its
+own filters for texts, dates and money.
+
+**What Leyyo offers.** `@leyyo/template-nunjucks` (`.njk`) is a provider of the template area like
+the others: the same layers, names, escaping, helpers (as filters) and errors. Layouts, includes
+and imports are read through the area only, a computed name checked like a written one. Every
+template, a layout or an include too, renders with a lookup of the engine: own properties of the
+data only, never `constructor`, `prototype` or a name that starts with `__`, and a filter or a test
+by its own name only.
+
+```jinja
+{% extends 'layouts/page' %}
+{% block body %}<p>{{ order.total | money(order.currency) }}</p>{% endblock %}
+```
+
+**What it brings.**
+
+- Layouts, blocks and macros, with the helpers and the limits of every engine of the area.
+- `{{ order.constructor.constructor('return process')() }}` fails the render instead of running.
+- A syntax error names the template, the included one when the mistake is there, and its line.
+
+**Why it is shaped this way.** The lookup is a guard around an engine that was not built for it,
+and a template can still loop without a limit, so the package says who it is for: the templates of
+developers and of people the team trusts. Templates of users and tenants stay with Liquid. A
+missing include fails the render also with `ignore missing`: a page with a part silently left out
+is worse than an error.
+
+**template-u115** template-t103, template-t104, template-t105, template-t106, template-t107, template-t108, template-t109, template-t110, template-t111, template-t112
 
 ## Editor support for templates (planned, template [2])
 

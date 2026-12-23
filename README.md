@@ -37,6 +37,8 @@ Workspaces (each versions on its own):
 - `workspaces/mustache`: `@leyyo/template-mustache`, the Mustache engine.
 - `workspaces/handlebars`: `@leyyo/template-handlebars`, the Handlebars engine (`hbs`).
 - `workspaces/liquid`: `@leyyo/template-liquid`, the Liquid engine.
+- `workspaces/nunjucks`: `@leyyo/template-nunjucks`, the Nunjucks engine (Jinja templates with
+  layouts and macros).
 - `workspaces/sources`: `@leyyo/template-sources`, custom sources of templates
   (`{{#source}}tenant:name{{/source}}`).
 
