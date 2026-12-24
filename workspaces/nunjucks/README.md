@@ -42,9 +42,10 @@ The Nunjucks engine of the Leyyo template area, on `nunjucks`: Jinja templates w
 (`{% extends %}`, `{% block %}`), macros and filters.
 
 **Who writes the templates.** Nunjucks has no sandbox, and its own documentation calls templates
-of users unsafe. This engine renders every template with a lookup of its own, so a template reads
-the data and nothing else (below, template-t109), but that is a guard around an engine that was
-not built for it, and a template can still loop without a limit (`range(100000000)`). Use it for
+of users unsafe. This engine renders every template with a lookup of its own (below, template-t109)
+and refuses the names that would run as code (template-t117), but those are guards around an
+engine that was not built for them: Nunjucks compiles a template to JavaScript, so a gap in its
+compiler is a way to run code, and a template can still loop without a limit (`range(100000000)`). Use it for
 the templates of developers and of people the team trusts; for templates that users or tenants
 write, use `@leyyo/template-liquid`.
 
@@ -100,6 +101,11 @@ await pages.render('order-detail', { order }); // src/assets/templates/order-det
   `rejectattr` read the attribute they are given the same way. A function the data holds can be
   called (`{{ order.total() }}`); give a template no function it should not call. An instance of
   a class shows its own fields, not its getters and methods: give templates plain data.
+- A name is an identifier (letters, digits, `_`, `$`): a variable, the target of `set`, `for`,
+  `import` and `macro`, an alias, a block, a filter, a test. Nunjucks writes names into the code it
+  compiles as they are, so any other one (`{% set 'a.b' = 1 %}`, a quote in a name) is
+  `leyyo.template.invalid-template` with its line, before anything is compiled (template-t117,
+  template-t118).
 - A missing value is empty, as in every engine of the area (`{{ missing.deep }}`, template-t111);
   a call of something that is not a function, an unknown filter or a failing value is
   `TemplateRenderError`.

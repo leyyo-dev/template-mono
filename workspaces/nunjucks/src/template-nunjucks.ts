@@ -68,6 +68,29 @@ interface EnvironmentTables {
   tests: Record<string, unknown>;
 }
 
+/** A node of a parsed template of Nunjucks, as far as the check of the names reads it. */
+interface ParsedNode {
+  readonly typename: string;
+  readonly lineno?: number;
+  readonly colno?: number;
+  readonly value?: unknown;
+  readonly name?: unknown;
+  readonly [field: string]: unknown;
+}
+
+/** The parts of the parser and the environment of Nunjucks its types leave out. */
+interface ParserExtension {
+  readonly preprocess?: (source: string, name: string) => string;
+}
+
+/** A name of a template: the compiler of Nunjucks writes names into its code as they are. */
+const NAME = /^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u;
+/** The name of a filter: names joined with dots. */
+const FILTER_NAME =
+  /^[\p{ID_Start}$_][\p{ID_Continue}$]*(\.[\p{ID_Start}$_][\p{ID_Continue}$]*)*$/u;
+/** What ends or escapes a text in the code, where the compiler escapes the quote only. */
+const BREAKS_TEXT = /[\\\n\r\u2028\u2029]/;
+
 /** An error of Nunjucks, as far as the engine reads it. */
 interface NunjucksFailure {
   readonly lineno?: unknown;
@@ -101,7 +124,8 @@ interface NunjucksFailure {
  * Nunjucks has no sandbox of its own, so the engine renders every template (layouts, includes and
  * imports too) with a lookup of its own: a template reads the own properties of the data only,
  * never `constructor`, `prototype` or a name that starts with `__`, so it reaches no machinery of
- * objects and no function it was not given. Only a render through the engine has that lookup; the
+ * objects and no function it was not given. Nunjucks writes the names of a template into the code it
+ * compiles without escaping them, so a name that is no identifier is refused before. Only a render through the engine has that lookup; the
  * native environment renders without it. The compiled templates are kept in caches of at most
  * `maxCached` entries, cleared by `clear()`. Rendering is synchronous: no asynchronous filters.
  */
@@ -211,6 +235,7 @@ export class TemplateNunjucks extends TemplateProvider<nunjucks.Environment> {
   private _propsOf(source: string, name: string): CompiledProps {
     let template: EagerTemplate;
     try {
+      this._checkNames(source, name);
       template = new (nunjucks.Template as unknown as EagerTemplateClass)(
         source,
         this.native,
@@ -218,6 +243,9 @@ export class TemplateNunjucks extends TemplateProvider<nunjucks.Environment> {
         true,
       );
     } catch (e) {
+      if (e instanceof DeveloperError) {
+        throw e;
+      }
       const failure = (typeof e === 'object' && e !== null ? e : {}) as NunjucksFailure;
       throw DeveloperError.from(e, `Template ${name} is not valid Nunjucks`, {
         $code: 'leyyo.template.invalid-template',
@@ -236,6 +264,130 @@ export class TemplateNunjucks extends TemplateProvider<nunjucks.Environment> {
       props[`b_${block}`] = render;
     }
     return props;
+  }
+
+  /**
+   * Refuses a template with a name the compiler of Nunjucks would write into its code as it is
+   * and that is no identifier (`{% set 'x");...' = 1 %}`, an alias of an import, a symbol with a
+   * quote): it would run as JavaScript, or, with dots, write into a prototype.
+   * @throws {DeveloperError} `leyyo.template.invalid-template`.
+   */
+  private _checkNames(source: string, name: string): void {
+    const { extensionsList, opts } = this.native as unknown as {
+      extensionsList: readonly ParserExtension[];
+      opts: object;
+    };
+    // As the compiler reads it: the extensions of the native environment first.
+    const text = extensionsList.reduce((s, e) => e.preprocess?.(s, name) ?? s, source);
+    const parser = nunjucks.parser as unknown as {
+      parse(source: string, extensions: readonly ParserExtension[], options: object): ParsedNode;
+    };
+    const pending: unknown[] = [parser.parse(text, extensionsList, opts)];
+    while (pending.length > 0) {
+      const next = pending.pop();
+      if (Array.isArray(next)) {
+        pending.push(...(next as unknown[]));
+      } else if (this._isNode(next)) {
+        if (!this._hasSafeNames(next)) {
+          throw this._nameRefused(next, name);
+        }
+        pending.push(...Object.values(next));
+      }
+    }
+  }
+
+  private _isNode(value: unknown): value is ParsedNode {
+    return value instanceof (nunjucks.nodes.Node as unknown as new () => object);
+  }
+
+  /** Whether the names a node writes into the code are identifiers. */
+  private _hasSafeNames(node: ParsedNode): boolean {
+    const listOf = (value: unknown): readonly unknown[] =>
+      this._isNode(value) ? (value['children'] as readonly unknown[]) : [];
+    const isName = (value: unknown): boolean =>
+      this._isNode(value) && value.typename === 'Symbol' && NAME.test(String(value.value));
+    switch (node.typename) {
+      case 'Symbol':
+        return FILTER_NAME.test(String(node.value));
+      case 'Set':
+        return (node['targets'] as readonly unknown[]).every(isName);
+      case 'For':
+      case 'AsyncEach':
+      case 'AsyncAll':
+        return this._isNode(node.name) && node.name.typename === 'Array'
+          ? listOf(node.name).every(isName)
+          : isName(node.name);
+      case 'Import':
+        return isName(node['target']);
+      case 'FromImport':
+        return listOf(node['names']).every((n) =>
+          this._isNode(n) && n.typename === 'Pair'
+            ? isName(n['key']) && isName(n.value)
+            : isName(n),
+        );
+      case 'Block':
+        return isName(node.name);
+      case 'Macro':
+      case 'Caller':
+        return (
+          isName(node.name) &&
+          listOf(node['args']).every((a) =>
+            this._isNode(a) && a.typename === 'KeywordArgs'
+              ? listOf(a).every((p) => this._isNode(p) && isName(p['key']))
+              : isName(a),
+          )
+        );
+      case 'Is':
+        return this._isTestName(node['right']);
+      case 'FunCall':
+        return !BREAKS_TEXT.test(this._calledName(node.name));
+      default:
+        return true;
+    }
+  }
+
+  /** Whether the test of `x is y` is a name, or one of the words `null`, `true`, `false`. */
+  private _isTestName(right: unknown): boolean {
+    if (!this._isNode(right)) {
+      return false;
+    }
+    const test = this._isNode(right.name) ? right.name.value : right.value;
+    return typeof test === 'string'
+      ? NAME.test(test)
+      : test === null || test === undefined || typeof test === 'boolean';
+  }
+
+  /** The texts of a call's name the compiler writes into its code for the error message. */
+  private _calledName(node: unknown): string {
+    if (!this._isNode(node)) {
+      return '';
+    }
+    switch (node.typename) {
+      case 'Symbol':
+      case 'Literal':
+        return String(node.value);
+      case 'FunCall':
+        return this._calledName(node.name);
+      case 'LookupVal':
+        return this._calledName(node['target']) + this._calledName(node['val']);
+      default:
+        return '';
+    }
+  }
+
+  private _nameRefused(node: ParsedNode, name: string): DeveloperError {
+    return new DeveloperError(
+      'leyyo.template.invalid-template',
+      `Template ${name} has a name that is no identifier`,
+      {
+        template: name,
+        engine: this.name,
+        ...(typeof node.lineno === 'number' ? { line: node.lineno + 1 } : {}),
+        ...(typeof node.colno === 'number' ? { column: node.colno + 1 } : {}),
+        hint: 'Nunjucks writes the names of a template (variables, set, for, import, macro, block, filters, tests, the path of a call) into the code it compiles, so the engine takes identifiers only: letters, digits, _ and $, no quotes, dots or backslashes.',
+        fix: `Rename it in the template ${name}${this.extension}, e.g. {% set orderTotal = 1 %} instead of {% set 'order.total' = 1 %}.`,
+      },
+    );
   }
 
   /**

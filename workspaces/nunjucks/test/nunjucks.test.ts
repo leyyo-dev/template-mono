@@ -271,6 +271,65 @@ describe('TemplateNunjucks', () => {
     assert.equal((Object.prototype as Record<string, unknown>)['id'], undefined);
   });
 
+  test('[template-t117] a name that would run as code, or write into a prototype, is refused before it is compiled', async () => {
+    const engine = TemplateNunjucks.create().attach();
+    const state = globalThis as Record<string, unknown>;
+    const run = 'globalThis.njRan=1';
+    for (const template of [
+      // The target of set, as a text.
+      `{% set 'x", 1);${run};("' = 1 %}`,
+      `{% set 'x' = 1 %}`,
+      // Prototypes, through the dots of a name.
+      `{% set 'constructor.prototype.njRan' = 1 %}`,
+      `{% set '__proto__.njRan' = 1 %}`,
+      `{% for 'a.b' in [1] %}{% endfor %}`,
+      // Aliases and names of imports.
+      `{% from 'forms' import field as 'x", 1);${run};("' %}`,
+      `{% from 'forms' import 'field;${run}' as f %}`,
+      `{% import 'forms' as 'x", 1);${run};("' %}`,
+      // Symbols with a quote, a semicolon or a backslash.
+      `{{ x"+(globalThis["njRan"]=1)+" }}`,
+      '{{ a"b }}',
+      '{{ a;b }}',
+      '{{ a\\ }}',
+      '{{ a | b"c }}',
+      '{% block a;b %}{% endblock %}',
+      '{% macro a;b() %}{% endmacro %}',
+      `{% macro m('x){${run}}//') %}{% endmacro %}`,
+      `{% macro m(a, 'x"' = 1) %}{% endmacro %}`,
+      // Tests, and the path of a call, written into the code for its error.
+      `{{ 1 is '");${run};("' }}`,
+      '{{ 1 is r/"/ }}',
+      `{{ a['\\\\"+(${run})+"']() }}`,
+      `{{ a[r/\\"/]() }}`,
+      // In every body, also that of a set block.
+      `{% set a %}{% if 1 %}{% set 'b' = 1 %}{% endif %}{% endset %}`,
+    ]) {
+      const refused = await refusalOf(engine.renderText(template, { x: 1, a: {} }));
+      assert.ok(refused instanceof DeveloperError, template);
+      assert.equal(refused.code, 'leyyo.template.invalid-template', template);
+      assert.equal(state['njRan'], undefined, template);
+    }
+    assert.equal(({} as Record<string, unknown>)['njRan'], undefined);
+  });
+
+  test('[template-t118] the names templates use every day stay: unicode, $, _, loops over pairs, keyword arguments, tests', async () => {
+    const engine = TemplateNunjucks.create().attach();
+    assert.equal(
+      await engine.renderText(
+        [
+          '{% set şehir, $b = 1 %}{{ şehir }}{{ $b }}',
+          '{% for k, v in o %}{{ k }}={{ v }}{{ loop.index }}{% endfor %}',
+          '{% macro m(a, b="q") %}{{ a }}{{ b }}{% endmacro %}{{ m("x", b="y\\"\\\\") | safe }}',
+          '{% if 4 is even and x is not defined and n is null %}ok{% endif %}',
+          '{{ o["a"] }}{{ f["g h"]() }}{{ "a\\\\b" }}',
+        ].join('|'),
+        { o: { a: 1 }, f: { 'g h': () => 'called' }, n: null },
+      ),
+      '11|a=11|xy&quot;\\|ok|1calleda\\b',
+    );
+  });
+
   test('[template-t110] compiled templates and includes are kept until clear, within maxCached; not kept, they are read again', async () => {
     const dir = appWith({
       'templates/page.njk': "{% include 'row' %}{% include 'row' %}",
