@@ -9,7 +9,7 @@ import {
   type TemplateHelpers,
   type TemplateSetupOptions,
 } from '@leyyo/template';
-import * as nunjucks from 'nunjucks';
+import nunjucks from 'nunjucks';
 
 /** The library of the engine: `nunjucks`, re-exported so applications never install it. */
 export { nunjucks };

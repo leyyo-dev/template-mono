@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/template-nunjucks",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "The Nunjucks engine of the Leyyo template area: Jinja templates with inheritance and macros, reading data only",
   "keywords": [
     "leyyo",
