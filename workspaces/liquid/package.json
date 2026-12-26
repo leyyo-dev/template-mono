@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/template-liquid",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "The Liquid engine of the Leyyo template area: templates that people who are not developers edit",
   "keywords": [
     "leyyo",
@@ -58,7 +58,7 @@
   },
   "peerDependencies": {
     "@leyyo/core": "^2.0.141",
-    "@leyyo/template": "^2.0.0"
+    "@leyyo/template": "^2.0.22"
   },
   "devDependencies": {
     "@leyyo/core": "^2.0.141",
