@@ -2,6 +2,7 @@ import './guard.ts';
 import './literals.ts';
 
 export { TemplateEscapeItems, type TemplateEscape } from './template-escape.ts';
+export { TemplateLimitError } from './template-limit.error.ts';
 export { TemplateRenderError } from './template-render.error.ts';
 export type { TemplateCacheStore } from './template-cache-store.ts';
 export {

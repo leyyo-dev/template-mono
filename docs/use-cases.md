@@ -208,8 +208,10 @@ reads own properties only. Nunjucks came later, with a lookup of its own (below)
 
 - A move from NestJS keeps its `hbs` templates.
 - The same helpers, sources and limits whatever the engine.
+- A Liquid template a person wrote never holds the pod: a render has a limit of time, memory and
+  length (2026-12-26), and one past it fails with `TemplateLimitError`.
 
-**template-u10** template-t89, template-t90, template-t91, template-t92, template-t93, template-t96, template-t97, template-t98, template-t99, template-t100
+**template-u10** template-t89, template-t90, template-t91, template-t92, template-t93, template-t96, template-t97, template-t98, template-t99, template-t100, template-t120, template-t121
 
 ## Jinja templates with layouts: Nunjucks (2026-12-23)
 

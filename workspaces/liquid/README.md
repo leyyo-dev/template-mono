@@ -81,6 +81,20 @@ await mails.render('emails/welcome', { user }); // src/assets/templates/emails/w
   is empty (template-t100).
 - The parsed templates and partials are kept in a cache of at most `maxCached` entries;
   `clear()` forgets them with the compiled templates and the partials.
+- **Limits.** Rendering is synchronous, so a template that loops too long would hold every other
+  request of the process. Each render has limits, set for the engine; one past them fails with
+  `TemplateLimitError` (a `TemplateRenderError`; `limit` says `time`, `memory` or `source`, `max`
+  how much there was; template-t120, template-t121):
+
+  | `.limits({ ... })` | Default      | Limits                                                                                               |
+  | ------------------ | ------------ | ---------------------------------------------------------------------------------------------------- |
+  | `renderMs`         | `1000`       | the time of a render, its partials included                                                          |
+  | `memorySize`       | `10_000_000` | the characters and list items a render writes and makes (text, `capture`, ranges, filters), together |
+  | `sourceLength`     | `1_000_000`  | the characters of one template or partial                                                            |
+
+  A limit can be raised, never turned off. The time is checked between the parts of a template,
+  so one filter on a long text may end a little after it. A render through `native` has none.
+
 - A template Liquid refuses (an unclosed tag) is `leyyo.template.invalid-template`; a value that
   fails while it renders is `TemplateRenderError`.
 

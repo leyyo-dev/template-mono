@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.22 (2026-12-26)
+
+Liquid: a render has limits of time, memory and source length; one past them fails with TemplateLimitError
+
 ## 2.0.21 (2026-12-15)
 
 README: rendering a mail outside a request (template-83)

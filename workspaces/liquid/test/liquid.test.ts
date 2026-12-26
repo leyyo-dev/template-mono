@@ -13,7 +13,7 @@ import {
 } from '@leyyo/core';
 import { testMatch } from '@leyyo/core/testing';
 import { texts } from '@leyyo/common-i18n';
-import { templateHelpers, TemplateRenderError } from '@leyyo/template';
+import { templateHelpers, TemplateLimitError, TemplateRenderError } from '@leyyo/template';
 import { TemplateLiquid } from '@leyyo/template-liquid';
 
 afterEach(() => {
@@ -149,5 +149,67 @@ describe('TemplateLiquid', () => {
       ),
       '[][][][][x]',
     );
+  });
+
+  test('[template-t120] a render over its time or memory fails with TemplateLimitError, and the engine renders the next one', async () => {
+    // One limit is tight at a time, so a busy machine never answers with the other.
+    const engine = TemplateLiquid.create()
+      .limits({ renderMs: 60_000, memorySize: 100_000 })
+      .attach();
+    const quick = TemplateLiquid.create('quick').limits({ renderMs: 50 }).attach();
+    const over = async (source: string, limit: string, max: number): Promise<void> => {
+      const used = limit === 'time' ? quick : engine;
+      await assert.rejects(used.renderText(source), (e: unknown) => {
+        assert.ok(e instanceof TemplateLimitError && e instanceof TemplateRenderError);
+        testMatch.like(e.params, { engine: used.name, template: '(text)', limit, max });
+        return true;
+      });
+    };
+    const loop = (body: string): string =>
+      `{% for a in (1..9000) %}{% for b in (1..9) %}{% for c in (1..9) %}${body}{% endfor %}{% endfor %}{% endfor %}`;
+    // Ranges are charged each time they are made; a loop over one list only takes time.
+    await over(loop(''), 'memory', 100_000);
+    await over(
+      `{% assign l = '1,2,3,4,5,6,7,8,9' | split: ',' %}${'{% for x in l %}'.repeat(9)}${'{% endfor %}'.repeat(9)}`,
+      'time',
+      50,
+    );
+    await over('{% for a in (1..100000000) %}{% endfor %}', 'memory', 100_000);
+    // Text that doubles itself: what is written counts, also into a capture and as it is (raw).
+    const doubled = '{% capture a %}{{ a | raw }}{{ a | raw }}{% endcapture %}'.repeat(40);
+    await over(`{% assign a = 'xxxxxxxx' %}${doubled}`, 'memory', 100_000);
+    // Within them a render writes what Liquid writes: a raw list joined, nothing for nil.
+    const text = await engine.renderText(
+      '{{ l | raw }}{% capture c %}{{ l | raw }}{% endcapture %}|{{ c }}|{{ none | raw }}',
+      { l: ['a', 1] },
+    );
+    assert.equal(text, 'a1|a1|');
+  });
+
+  test('[template-t121] a template and a partial over the source length are refused before they are parsed; a limit is a whole number from 1', async () => {
+    appWith({
+      'templates/long.liquid': 'x'.repeat(60),
+      'templates/uses.liquid': "{% render 'long' %}",
+    });
+    const engine = TemplateLiquid.create().limits({ sourceLength: 50 }).attach();
+    const source = (template: string) => (e: unknown) => {
+      assert.ok(e instanceof TemplateLimitError);
+      testMatch.like(e.params, { template, limit: 'source', max: 50 });
+      return true;
+    };
+    await assert.rejects(engine.renderText('x'.repeat(51)), source('(text)'));
+    await assert.rejects(engine.render('long'), source('long'));
+    await assert.rejects(engine.render('uses'), source('long'));
+    testMatch.same(engine.limits, {
+      renderMs: 1000,
+      memorySize: 10_000_000,
+      sourceLength: 50,
+    });
+    for (const limits of [{ renderMs: 0 }, { memorySize: Infinity }, { sourceLength: 1.5 }]) {
+      assert.throws(
+        () => TemplateLiquid.create('bad').limits(limits).attach(),
+        testMatch.error({ code: 'leyyo.template.liquid.invalid-limits' }),
+      );
+    }
   });
 });

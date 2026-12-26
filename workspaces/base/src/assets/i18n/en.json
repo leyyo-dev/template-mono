@@ -4,6 +4,7 @@
     "none": "None"
   },
   "leyyo.template.error": {
+    "TemplateLimitError": "Template {{template}} of {{engine}} is over its {{limit}} limit ({{max}})",
     "TemplateRenderError": "Template {{template}} of {{engine}} could not be rendered"
   }
 }
