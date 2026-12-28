@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/template-liquid",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "The Liquid engine of the Leyyo template area: templates that people who are not developers edit",
   "keywords": [
     "leyyo",
@@ -57,11 +57,11 @@
     "x:type": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@leyyo/core": "^2.0.141",
+    "@leyyo/core": "^2.0.317",
     "@leyyo/template": "^2.0.22"
   },
   "devDependencies": {
-    "@leyyo/core": "^2.0.141",
+    "@leyyo/core": "^2.0.317",
     "@leyyo/common-i18n": "^2.0.0",
     "@leyyo/template": "*"
   },

@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/template-handlebars",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "The Handlebars engine of the Leyyo template area: the hbs templates of NestJS projects as they are",
   "keywords": [
     "leyyo",
@@ -57,11 +57,11 @@
     "x:type": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@leyyo/core": "^2.0.141",
+    "@leyyo/core": "^2.0.317",
     "@leyyo/template": "^2.0.0"
   },
   "devDependencies": {
-    "@leyyo/core": "^2.0.141",
+    "@leyyo/core": "^2.0.317",
     "@leyyo/common-i18n": "^2.0.0",
     "@leyyo/template": "*"
   },

@@ -1,4 +1,4 @@
-import './guard.ts';
+import './leyyo/guard.ts';
 import './literals.ts';
 
 export { TemplateEscapeItems, type TemplateEscape } from './template-escape.ts';

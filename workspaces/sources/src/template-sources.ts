@@ -1,7 +1,8 @@
 import { DeveloperError, logger } from '@leyyo/core';
 import { templateHelpers } from '@leyyo/template';
+import { FQN } from './leyyo/namespace.ts';
 
-const log = logger.named('leyyo.template.TemplateSources');
+const log = logger.named(FQN.of('TemplateSources'));
 
 /**
  * Where a source key reads its fields: an object (a field is its property, a getter too), or a

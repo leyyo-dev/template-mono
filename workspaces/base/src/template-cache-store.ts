@@ -1,6 +1,7 @@
 import { logger } from '@leyyo/core';
+import { FQN } from './leyyo/namespace.ts';
 
-const log = logger.named('leyyo.template.TemplateCacheStore');
+const log = logger.named(FQN.of('TemplateCacheStore'));
 
 /**
  * A cache of an engine with a limit (`maxCached` of `.template(...)`): the least recently used

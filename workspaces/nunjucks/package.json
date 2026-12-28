@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/template-nunjucks",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "The Nunjucks engine of the Leyyo template area: Jinja templates with inheritance and macros, reading data only",
   "keywords": [
     "leyyo",
@@ -56,12 +56,12 @@
     "x:type": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@leyyo/core": "^2.0.141",
+    "@leyyo/core": "^2.0.317",
     "@leyyo/template": "^2.0.0"
   },
   "devDependencies": {
     "@leyyo/common-i18n": "^2.0.0",
-    "@leyyo/core": "^2.0.141",
+    "@leyyo/core": "^2.0.317",
     "@leyyo/template": "*"
   },
   "dependencies": {
