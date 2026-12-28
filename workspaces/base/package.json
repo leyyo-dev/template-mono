@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/template",
-  "version": "2.0.25",
+  "version": "2.0.26",
   "description": "The template area of Leyyo and its engines as providers: pages, email bodies, messages and generated files from templates",
   "keywords": [
     "leyyo",
@@ -75,7 +75,27 @@
       "entry": "./dist/cli.js",
       "commands": {
         "template": {
-          "description": "Renders a template of the project from src/assets with its engine, its texts and the language given, without starting it: preview <name> [--data <file.json>] [--lang <code>] [--engine <tech>] [--out <file>]",
+          "contract": 1,
+          "summary": "renders a template of the project without starting it",
+          "description": "Renders a template of the project from src/assets with its engine, its texts and the language given; to stdout without --out.",
+          "usage": "preview <name>",
+          "options": {
+            "data": {
+              "summary": "the data of the template, a JSON file",
+              "value": "file"
+            },
+            "lang": {
+              "summary": "the language of the texts",
+              "value": "code"
+            },
+            "engine": {
+              "summary": "the engine, for a project with several",
+              "value": "tech"
+            }
+          },
+          "shared": [
+            "out"
+          ],
           "covers": [
             "@leyyo/template"
           ]

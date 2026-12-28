@@ -27,7 +27,10 @@ function projectWith(
   return dir;
 }
 
-const request = (...args: string[]): TemplateCliRequest => ({ command: 'template', args });
+const request = (
+  words: readonly string[],
+  options: TemplateCliRequest['options'] = {},
+): TemplateCliRequest => ({ command: 'template', words, options });
 const memory = (): Promise<Readonly<Record<string, unknown>>> =>
   Promise.resolve({ TemplateMemory });
 
@@ -39,13 +42,13 @@ describe('preview', () => {
       'src/assets/i18n/tr.json': JSON.stringify({ 'velo.shop.Mail': { hello: 'Merhaba' } }),
       'user.json': JSON.stringify({ user: { name: '<Ada>' } }),
     });
-    const tr = request('preview', 'hello', '--data', 'user.json', '--lang=tr', '--out', 'x.html');
+    const tr = request(['preview', 'hello'], { data: 'user.json', lang: 'tr', out: 'x.html' });
     const cls = await templateCli.engineOf(tr, root, memory);
     assert.equal(cls, TemplateMemory);
     const engine = cls.create('cli-preview').attach();
     assert.equal(await templateCli.run(tr, root, engine), 'Merhaba &lt;Ada&gt;');
     assert.equal(fs.readFileSync(path.join(root, 'x.html'), 'utf8'), 'Merhaba &lt;Ada&gt;');
-    assert.equal(await templateCli.run(request('preview', 'hello'), root, engine), 'Hello ');
+    assert.equal(await templateCli.run(request(['preview', 'hello']), root, engine), 'Hello ');
   });
 
   test('[template-t86] the request is the JSON file named by the first argument, never a variable', () => {
@@ -54,28 +57,28 @@ describe('preview', () => {
       testMatch.error({ code: 'leyyo.template.cli.no-request' }),
     );
     const dir = folderWith('leyyo-template-request-', {
-      'request.json': JSON.stringify(request('preview', 'hello')),
+      'request.json': JSON.stringify(request(['preview', 'hello'])),
     });
     const file = path.join(dir, 'request.json');
-    testMatch.same(templateCli.request([file]), request('preview', 'hello'));
+    testMatch.same(templateCli.request([file]), request(['preview', 'hello']));
   });
 
   test('[template-t17] wrong words, no engine or several engines are developer errors', async () => {
     const none = projectWith([], {});
     const two = projectWith(['@leyyo/template-mustache', '@leyyo/template-nunjucks'], {});
     assert.equal(
-      await testTool.rejectionCodeOf(templateCli.engineOf(request('show', 'x'), none, memory)),
+      await testTool.rejectionCodeOf(templateCli.engineOf(request(['show', 'x']), none, memory)),
       'leyyo.template.cli.invalid-args',
     );
     assert.equal(
-      await testTool.rejectionCodeOf(templateCli.engineOf(request('preview', 'x'), none, memory)),
+      await testTool.rejectionCodeOf(templateCli.engineOf(request(['preview', 'x']), none, memory)),
       'leyyo.template.cli.no-engine',
     );
     assert.equal(
-      await testTool.rejectionCodeOf(templateCli.engineOf(request('preview', 'x'), two, memory)),
+      await testTool.rejectionCodeOf(templateCli.engineOf(request(['preview', 'x']), two, memory)),
       'leyyo.template.cli.which-engine',
     );
-    const pug = request('preview', 'x', '--engine', 'pug');
+    const pug = request(['preview', 'x'], { engine: 'pug' });
     assert.equal(
       await testTool.rejectionCodeOf(templateCli.engineOf(pug, two, memory)),
       'leyyo.template.cli.no-engine',

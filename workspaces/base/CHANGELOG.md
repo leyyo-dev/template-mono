@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.26 (2026-12-28)
+
+the CLI entry follows contract 1 of the CLI
+
 ## 2.0.25 (2026-12-28)
 
 leyyo build and leyyo extract in place of the build chain and leyyo gen (cli-1087)
