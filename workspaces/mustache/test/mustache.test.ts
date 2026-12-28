@@ -15,7 +15,7 @@ import {
   provider,
 } from '@leyyo/core';
 import { testMatch, testTool } from '@leyyo/core/testing';
-import { texts } from '@leyyo/common-i18n';
+import { i18n } from '@leyyo/common-i18n';
 import { templateHelpers, TemplateRenderError } from '@leyyo/template';
 import { MUSTACHE_HELPER_NAMES, Mustache, TemplateMustache } from '@leyyo/template-mustache';
 
@@ -84,7 +84,7 @@ describe('Mustache', () => {
       'templates/line.mustache':
         '{{#t}}velo.orders.Order:status{{/t}}|{{#date}}{{at}}{{/date}}|{{#number}}{{total}}{{/number}}',
     });
-    texts.load();
+    i18n.load();
     const engine = TemplateMustache.create().attach();
     const data = { at: '2026-11-13T10:00:00Z', total: 1234.5 };
     assert.equal(await engine.render('line', data), 'Status &lt;new&gt;|Nov 13, 2026|1,234.5');
@@ -180,7 +180,7 @@ describe('texts with placeholders', () => {
         'velo.orders.Order': { greeting: 'Hello {{name}}, <b>{{count}}</b> orders' },
       }),
     });
-    texts.load();
+    i18n.load();
     const engine = TemplateMustache.create().attach();
     const source = '{{#customer}}{{#t}}velo.orders.Order:greeting{{/t}}{{/customer}}';
     assert.equal(
@@ -323,7 +323,7 @@ describe('texts are never templates', () => {
         },
       }),
     });
-    texts.load();
+    i18n.load();
     const engine = TemplateMustache.create().attach();
     assert.equal(
       await engine.renderText('{{#t}}velo.orders.Order:raw{{/t}}', { name: '{{x}}<b>', x: 'no' }),

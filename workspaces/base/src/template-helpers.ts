@@ -9,7 +9,7 @@ import {
   redact,
   systemInfo,
 } from '@leyyo/core';
-import { texts } from '@leyyo/common-i18n';
+import { i18n } from '@leyyo/common-i18n';
 
 /**
  * The locale of a formatted value: the call's full locale (`pt-BR` when a locale package set it,
@@ -24,7 +24,7 @@ const languageOf = (): string => callLanguage.locale;
  */
 export interface TemplateHelpers {
   /**
-   * The text of `key` under `root` (`texts.find` of `@leyyo/common-i18n`) in the caller's
+   * The text of `key` under `root` (`i18n.find` of `@leyyo/common-i18n`) in the caller's
    * language, filled with `params`; the key itself when there is none, so a missing text shows.
    */
   t(root: string, key: string, params?: Readonly<Record<string, unknown>>): string;
@@ -260,7 +260,7 @@ class TemplateHelpersImpl implements TemplateHelpers {
 
   t(root: string, key: string, params?: Readonly<Record<string, unknown>>): string {
     // A text missing in the call's language is warned once by the texts (template-82, template-85).
-    return texts.show(root, key, params === undefined ? {} : { params });
+    return i18n.show(root, key, params === undefined ? {} : { params });
   }
 
   text(reference: string): string {

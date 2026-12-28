@@ -12,7 +12,7 @@ import {
   provider,
 } from '@leyyo/core';
 import { testMatch } from '@leyyo/core/testing';
-import { texts } from '@leyyo/common-i18n';
+import { i18n } from '@leyyo/common-i18n';
 import { templateHelpers, TemplateRenderError } from '@leyyo/template';
 import { TemplateHandlebars } from '@leyyo/template-handlebars';
 
@@ -87,7 +87,7 @@ describe('TemplateHandlebars', () => {
       }),
       'i18n/tr.json': JSON.stringify({ 'velo.orders.Order': { status: 'Durum' } }),
     });
-    texts.load();
+    i18n.load();
     const engine = TemplateHandlebars.create().attach();
     const data = { at: '2026-11-13T10:00:00Z', total: 1234.5, currency: 'USD' };
     assert.equal(

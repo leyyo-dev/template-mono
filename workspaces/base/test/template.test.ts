@@ -22,7 +22,7 @@ import {
   systemInfo,
 } from '@leyyo/core';
 import { testMatch, testTool } from '@leyyo/core/testing';
-import { texts } from '@leyyo/common-i18n';
+import { i18n } from '@leyyo/common-i18n';
 import { templateHelpers, TemplateRenderError } from '@leyyo/template';
 import { TemplateMemory } from '@leyyo/template/testing';
 import { folderWith } from './support.ts';
@@ -131,7 +131,7 @@ describe('helpers', () => {
       'i18n/en.json': JSON.stringify({ 'velo.mails.Footer': { line: 'Thanks', end: 'Bye' } }),
       'i18n/tr.json': JSON.stringify({ 'velo.mails.Footer': { line: 'Teşekkürler' } }),
     });
-    texts.load();
+    i18n.load();
     const lines = logger.$testCapture();
     try {
       await asl.run('app', () => {
@@ -139,9 +139,9 @@ describe('helpers', () => {
         assert.equal(templateHelpers.t('velo.mails.Footer', 'line'), 'Teşekkürler');
         assert.equal(templateHelpers.t('velo.mails.Footer', 'gone'), 'gone');
         assert.equal(templateHelpers.t('velo.mails.Footer', 'gone'), 'gone');
-        texts.useFallback((language) => [language, 'en']);
+        i18n.useFallback((language) => [language, 'en']);
         assert.equal(templateHelpers.t('velo.mails.Footer', 'end'), 'Bye');
-        texts.useFallback(undefined);
+        i18n.useFallback(undefined);
         return Promise.resolve();
       });
       testMatch.same(
@@ -163,7 +163,7 @@ describe('helpers', () => {
       'i18n/en.json': JSON.stringify({ 'velo.orders.Order': { title: 'Order {{no}}' } }),
       'i18n/tr.json': JSON.stringify({ 'velo.orders.Order': { title: 'Sipariş {{no}}' } }),
     });
-    texts.load();
+    i18n.load();
     const engine = TemplateMemory.create()
       .templates({ h: '{{t velo.orders.Order:title}}' })
       .attach();

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { asl, callLanguage, DeveloperError, packageAssets } from '@leyyo/core';
-import { texts } from '@leyyo/common-i18n';
+import { i18n } from '@leyyo/common-i18n';
 import { TemplateProvider, type TemplateData } from './provider.ts';
 
 /** What the leyyo CLI gives the CLI entry of `@leyyo/template` (the leyyo rule `prd.4.2`). */
@@ -92,7 +92,7 @@ class TemplateCliImpl implements TemplateCli {
     const data = this._dataOf(request, root);
     const src = path.join(root, 'src', 'assets');
     packageAssets.useAppDir(fs.existsSync(src) ? src : path.join(root, 'dist', 'assets'));
-    texts.load();
+    i18n.load();
     const lang = this.flag(request, 'lang');
     const text = await asl.run('cli', () => {
       if (lang !== undefined) {
