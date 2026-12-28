@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.5 (2026-12-28)
+
+leyyo build and leyyo extract in place of the build chain and leyyo gen (cli-1087)
+
 ## 2.0.4 (2026-12-28)
 
 i18n of common-i18n names the texts (i18n-150)
