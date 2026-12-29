@@ -20,6 +20,8 @@
 <!-- banner:end -->
 <!-- prettier-ignore-end -->
 
+_Engines that render text and document templates through a common interface._
+
 🟩 leyyo
 🟩 monorepo
 
